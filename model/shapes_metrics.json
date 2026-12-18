@@ -1,0 +1,82 @@
+{
+ "dataset": "Chula RBC-12 test split (by image)",
+ "model": "YOLO11n-cls",
+ "image_size": 96,
+ "classes": [
+  "burr",
+  "elliptocyte",
+  "hypochromia",
+  "macrocyte",
+  "microcyte",
+  "normal",
+  "ovalocyte",
+  "schistocyte",
+  "spherocyte",
+  "stomatocyte",
+  "target",
+  "teardrop"
+ ],
+ "overall_accuracy": 88.7,
+ "per_class": {
+  "burr": {
+   "correct": 49,
+   "total": 57,
+   "accuracy": 86.0
+  },
+  "elliptocyte": {
+   "correct": 270,
+   "total": 270,
+   "accuracy": 100.0
+  },
+  "hypochromia": {
+   "correct": 116,
+   "total": 137,
+   "accuracy": 84.7
+  },
+  "macrocyte": {
+   "correct": 68,
+   "total": 97,
+   "accuracy": 70.1
+  },
+  "microcyte": {
+   "correct": 41,
+   "total": 87,
+   "accuracy": 47.1
+  },
+  "normal": {
+   "correct": 749,
+   "total": 871,
+   "accuracy": 86.0
+  },
+  "ovalocyte": {
+   "correct": 307,
+   "total": 331,
+   "accuracy": 92.7
+  },
+  "schistocyte": {
+   "correct": 136,
+   "total": 178,
+   "accuracy": 76.4
+  },
+  "spherocyte": {
+   "correct": 591,
+   "total": 627,
+   "accuracy": 94.3
+  },
+  "stomatocyte": {
+   "correct": 207,
+   "total": 229,
+   "accuracy": 90.4
+  },
+  "target": {
+   "correct": 505,
+   "total": 538,
+   "accuracy": 93.9
+  },
+  "teardrop": {
+   "correct": 35,
+   "total": 45,
+   "accuracy": 77.8
+  }
+ }
+}

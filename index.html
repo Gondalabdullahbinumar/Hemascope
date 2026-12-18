@@ -106,7 +106,7 @@
         <div class="form">
           <label>Patient ID<input id="patient" placeholder="e.g. PT-1042" autocomplete="off"></label>
           <label>Sample ID<input id="sampleId" class="mono" readonly></label>
-          <label>Test panel<select id="panel"><option>Malaria screen (P. vivax)</option></select></label>
+          <label>Test panel<select id="panel"><option value="malaria">Malaria screen (P. vivax)</option><option value="anaemia">Anaemia &amp; thalassaemia: red-cell shapes (beta)</option><option value="both">Both tests</option></select></label>
         </div>
         <label id="drop" class="drop">
           <input id="file" type="file" accept="image/*" multiple hidden>
@@ -144,13 +144,18 @@
           <input id="split" type="range" min="0" max="100" value="50" hidden aria-label="Before / after position">
           <div class="legend">
             <span><i class="k inf"></i>Infected cell</span><span><i class="k unsure"></i>Uncertain, check by eye</span>
-            <span><i class="k rbc"></i>Healthy red cell</span><span><i class="k wbc"></i>White cell</span>
+            <span><i class="k rbc"></i>Healthy red cell</span><span><i class="k wbc"></i>White cell</span><span><i class="k abn"></i>Abnormal shape</span>
             <span class="hint">Click any box for a close-up.</span>
           </div>
           <div id="fields" class="fields"></div>
         </div>
         <div class="col">
-          <div class="panel">
+          <div class="panel" id="shapePanel" hidden>
+            <h2>Red-cell shapes <small>what each cell looks like</small></h2>
+            <div id="shapeFlags"></div>
+            <div id="shapes" class="shapes"></div>
+          </div>
+          <div class="panel" id="infPanel">
             <h2>Infected cells found <small>highest confidence first</small></h2>
             <table class="tbl" id="cellTable"></table>
           </div>
@@ -181,6 +186,7 @@
   <!-- PERFORMANCE -->
   <section id="page-performance" class="page" hidden>
     <div class="panel"><h2>How accurate is it? <small id="perfSrc"></small></h2><div id="metrics" class="kpis"></div></div>
+    <div class="panel"><h2>Anaemia &amp; thalassaemia module <small id="shapeSrc"></small></h2><p class="hint">A second AI looks at each red cell on its own and names its shape. Accuracy per shape on held-out test cells:</p><div id="shapeMetrics" class="shapes"></div></div>
     <div class="panel">
       <h2>What the numbers mean</h2>
       <ul class="plain">
@@ -201,6 +207,7 @@
       <p><b>What HemaScope does.</b> An object-detection AI (YOLO) finds red cells, white cells and infected red cells (<i>P. vivax</i>, all four life stages) in a smear photo, then computes parasitemia: infected red cells ÷ all red cells. It is a second pair of eyes that highlights where to look.</p>
       <p><b>Built for low-resource labs.</b> The AI runs inside the browser (onnxruntime-web). After the first visit it works with no internet, images are never uploaded, and reports come in English and Urdu.</p>
       <p><b>Data.</b> BBBC041v1, expert-labelled thin smears from the Broad Bioimage Benchmark Collection (Ljosa et al., <i>Nature Methods</i> 2012).</p>
+      <p><b>Red-cell shapes (beta).</b> A second classifier (YOLO11n-cls) names 12 red-cell shapes, such as target cells, spherocytes and schistocytes, trained on Chula RBC-12 (Naruenatthanaset et al., 2021). Many target, pale (hypochromic) and small cells together suggest thalassaemia or iron-deficiency anaemia.</p>
       <p><b>Limits.</b> Not validated on <i>P. falciparum</i>, sickle-cell or leukaemia slides, or on phone photos through a microscope. It is a screening aid for trained staff, not a diagnosis.</p>
     </div>
   </section>

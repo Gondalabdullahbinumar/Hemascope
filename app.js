@@ -7,10 +7,17 @@ const MIN_CONF = [0.25, 0.25, 0.05];     // lowest confidence kept, per class (i
 const POSITIVE_CONF = 0.25;              // an infected cell at or above this makes the sample POSITIVE
 const UNSURE_CONF = 0.40;                // infected cells below this are "uncertain, check by eye"
 const MIN_CELL_PX = 50;                  // red cells narrower than this in the photo = low resolution
-const COLORS = { rbc: '#14b8a6', wbc: '#6366f1', infected: '#ef4444' };
+const COLORS = { rbc: '#14b8a6', wbc: '#6366f1', infected: '#ef4444', abn: '#f59e0b' };
+// How a box is drawn: in the shapes-only test an "infected" call is ignored; an abnormal shape is amber.
+function kind(b) {
+  if (b.cls === 'infected' && mode !== 'anaemia') return 'infected';
+  if (b.cls === 'wbc') return 'wbc';
+  return b.shape && b.shape !== 'normal' ? 'abn' : 'rbc';
+}
 
 const $ = (id) => document.getElementById(id);
 let session = null, lang = 'en', fields = [], cur = 0, slide = null, expert = null, metrics = null;
+let shapeSession = null, shapeMetrics = null, mode = 'malaria';
 
 ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -53,6 +60,10 @@ async function loadModel() {
     session = await ort.InferenceSession.create(`model/model.onnx?v=${metrics ? `${metrics.model}-${metrics.mAP50}` : 0}`, { executionProviders: ['wasm'] });
     $('modelTag').textContent = `Model ${metrics ? metrics.model : 'YOLO'} · ready`;
   } catch { $('modelTag').textContent = 'Model not installed'; }
+  if (shapeMetrics) try {
+    shapeSession = await ort.InferenceSession.create(`model/shapes.onnx?v=${shapeMetrics.overall_accuracy}`, { executionProviders: ['wasm'] });
+    $('modelTag').textContent += ' · shapes ready';
+  } catch {}
 }
 
 async function loadExtras() {
@@ -62,16 +73,27 @@ async function loadExtras() {
   } catch {}
   try {
     const samples = await (await fetch('model/samples/samples.json')).json();
-    $('gallery').innerHTML = '';
-    samples.forEach((s, i) => {
-      const b = document.createElement('button');
-      b.className = 'slide';
-      b.innerHTML = `<img src="model/samples/${s.file}" alt="Reference slide ${i + 1}" loading="lazy">
-        <span>REF-${i + 1} · expert: ${s.expert.infected ? `${s.expert.infected} infected` : 'no parasites'}</span>`;
-      b.onclick = async () => run([{ img: await loadImage(`model/samples/${s.file}`), name: `REF-${i + 1}` }], s.expert);
-      $('gallery').appendChild(b);
-    });
+    $('gallery').innerHTML = '<div class="gal-h">Malaria slides</div>';
+    samples.forEach((s, i) => addRef(`model/samples/${s.file}`, `REF-${i + 1}`,
+      `expert: ${s.expert.infected ? `${s.expert.infected} infected` : 'no parasites'}`, s.expert, 'malaria'));
   } catch { $('gallery').innerHTML = '<p class="hint">Reference slides appear once the model is installed.</p>'; }
+  try {
+    shapeMetrics = await (await fetch('model/shapes_metrics.json')).json();
+    const shapeSamples = await (await fetch('model/shapes_samples/samples.json')).json();
+    $('gallery').insertAdjacentHTML('beforeend', '<div class="gal-h">Anaemia &amp; thalassaemia slides</div>');
+    shapeSamples.forEach((s, i) => {
+      const top = Object.entries(s.expert).sort((a, b) => b[1] - a[1])[0];
+      addRef(`model/shapes_samples/${s.file}`, `RBC-${i + 1}`, `expert: mostly ${SHAPE_INFO[top[0]][0].toLowerCase()}`, s.expert, 'anaemia');
+    });
+    showShapeMetrics(shapeMetrics);
+  } catch {}
+}
+function addRef(src, name, label, exp, panel) {
+  const b = document.createElement('button');
+  b.className = 'slide';
+  b.innerHTML = `<img src="${src}" alt="Reference slide ${name}" loading="lazy"><span>${name} · ${label}</span>`;
+  b.onclick = async () => { $('panel').value = panel; run([{ img: await loadImage(src), name }], exp); };
+  $('gallery').appendChild(b);
 }
 
 function loadImage(src) {
@@ -140,6 +162,75 @@ async function detect(img, prep) {
   return kept;
 }
 
+// ---------- red-cell shapes (anaemia & thalassaemia module) ----------
+const SHAPE_SIZE = 96;
+const SHAPE_INFO = {
+  normal: ['Normal', 'Round, even pink cell with a pale centre.'],
+  target: ['Target cell', 'Bull\'s-eye look. Common in thalassaemia and liver disease.'],
+  hypochromia: ['Pale (hypochromic)', 'Too little haemoglobin. Iron deficiency or thalassaemia.'],
+  microcyte: ['Small (microcyte)', 'Smaller than normal. Iron deficiency or thalassaemia.'],
+  macrocyte: ['Large (macrocyte)', 'Bigger than normal. Vitamin B12 or folate deficiency.'],
+  spherocyte: ['Spherocyte', 'Small, round, no pale centre. Hereditary spherocytosis or immune haemolysis.'],
+  elliptocyte: ['Elliptocyte', 'Long oval. Hereditary elliptocytosis; some in iron deficiency.'],
+  ovalocyte: ['Ovalocyte', 'Egg-shaped. Seen in several anaemias.'],
+  stomatocyte: ['Stomatocyte', 'Slit-like pale centre. Liver disease, alcohol, inherited.'],
+  teardrop: ['Teardrop cell', 'Tear shape. Bone-marrow problems.'],
+  burr: ['Burr cell', 'Spiky edge. Kidney disease, or a drying artefact.'],
+  schistocyte: ['Fragment (schistocyte)', 'Broken cell. Can mean serious haemolysis: urgent review.'],
+};
+// [name, shapes, share of cells that raises a flag]
+const PATTERNS = [
+  ['thal', ['target', 'hypochromia', 'microcyte'], 0.10],
+  ['sphero', ['spherocyte'], 0.10],
+  ['ellipto', ['elliptocyte', 'ovalocyte'], 0.15],
+  ['schisto', ['schistocyte'], 0.12],   // the AI over-calls fragments ~2x vs experts, so the bar is higher
+  ['macro', ['macrocyte'], 0.10],
+  ['tear', ['teardrop'], 0.05],
+];
+const MIN_SHAPE_CELLS = 20;
+
+async function classifyShapes(img, boxes) {
+  // skip white cells and cells cut off by the photo's edge (a half cell looks like a fragment)
+  const e = 3, cells = boxes.filter((b) => b.cls !== 'wbc' && b.x1 > e && b.y1 > e && b.x2 < img.width - e && b.y2 < img.height - e);
+  if (!shapeSession || !cells.length) return;
+  // Crop size exactly as in training: 1.4 x the median distance from each cell to its nearest neighbour.
+  const ctr = boxes.filter((b) => b.cls !== 'wbc').map((b) => [(b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2]);
+  const nn = ctr.map(([x, y], i) => Math.min(...ctr.map(([u, v], j) => (i === j ? 1e9 : Math.hypot(x - u, y - v))))).sort((a, b) => a - b);
+  const width = Math.max(cells[0].x2 - cells[0].x1, cells[0].y2 - cells[0].y1) * 1.4;
+  const crop = 2 * Math.floor(Math.min(160, Math.max(40, ctr.length > 1 ? nn[nn.length >> 1] * 1.4 : width)) / 2), S = SHAPE_SIZE, n = S * S;
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  const t = new Float32Array(cells.length * 3 * n);
+  cells.forEach((b, k) => {
+    const cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2;
+    g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
+    g.drawImage(img, cx - crop / 2, cy - crop / 2, crop, crop, 0, 0, S, S);
+    const px = g.getImageData(0, 0, S, S).data, o = k * 3 * n;
+    for (let i = 0; i < n; i++) { t[o + i] = px[i * 4] / 255; t[o + n + i] = px[i * 4 + 1] / 255; t[o + 2 * n + i] = px[i * 4 + 2] / 255; }
+  });
+  const out = await shapeSession.run({ [shapeSession.inputNames[0]]: new ort.Tensor('float32', t, [cells.length, 3, S, S]) });
+  const d = out[shapeSession.outputNames[0]].data, k = shapeMetrics.classes.length;
+  cells.forEach((b, j) => {
+    let row = [...d.slice(j * k, j * k + k)];
+    if (Math.abs(row.reduce((a, x) => a + x, 0) - 1) > 0.05) {   // logits: apply softmax
+      const m = Math.max(...row), e = row.map((x) => Math.exp(x - m)), s = e.reduce((a, x) => a + x, 0);
+      row = e.map((x) => x / s);
+    }
+    const best = row.indexOf(Math.max(...row));
+    b.shape = shapeMetrics.classes[best]; b.sconf = row[best];
+  });
+}
+
+function shapeSummary(list) {
+  const counts = {}; let checked = 0;
+  for (const f of list) for (const b of f.boxes) if (b.shape) { counts[b.shape] = (counts[b.shape] || 0) + 1; checked++; }
+  const share = (names) => names.reduce((a, x) => a + (counts[x] || 0), 0) / (checked || 1);
+  const flags = checked >= MIN_SHAPE_CELLS ? PATTERNS.filter(([, names, min]) => share(names) >= min).map(([id, names]) => ({ id, pct: 100 * share(names) })) : [];
+  const abnormal = checked - (counts.normal || 0);
+  return { counts, checked, abnormal, abnPct: checked ? (100 * abnormal) / checked : 0, flags,
+    verdict: checked < MIN_SHAPE_CELLS ? 'few' : flags.length ? 'abn' : 'norm' };
+}
+
 // ---------- counting ----------
 function summarise(boxes) {
   const count = (c) => boxes.filter((b) => b.cls === c).length;
@@ -168,7 +259,8 @@ function step(name) {
 
 async function run(list, exp) {
   if (!session) { alert('The AI model is not installed yet.'); return; }
-  expert = exp; fields = []; cur = 0;
+  expert = exp; fields = []; cur = 0; mode = $('panel').value;
+  if (mode !== 'malaria' && !shapeSession) { alert('The red-cell shape model is not installed yet.'); return; }
   if (!$('sampleId').value) newSampleId();
   $('result').hidden = true; $('progress').hidden = false;
   $('progress').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -178,10 +270,12 @@ async function run(list, exp) {
     step('detect'); await tick();
     const boxes = await detect(f.img, prep);
     step('classify'); await tick();
+    if (mode !== 'malaria') await classifyShapes(f.img, boxes);
     fields.push({ ...f, boxes, sum: summarise(boxes), ms: Math.round(performance.now() - t0) });
   }
   step('report'); await tick();
   slide = combine(fields);
+  if (mode !== 'malaria') slide.shapes = shapeSummary(fields);
   $('progress').hidden = true; $('result').hidden = false; $('intro').hidden = true;
   render();
   $('result').scrollIntoView({ behavior: 'smooth' });
@@ -196,9 +290,10 @@ function draw() {
   g.save(); g.beginPath(); g.rect(0, 0, cut, c.height); g.clip();
   const lw = Math.max(2, f.img.width / 500);
   for (const b of f.boxes) {
-    if (b.cls === 'rbc' && !$('showRbc').checked) continue;
-    g.strokeStyle = COLORS[b.cls]; g.lineWidth = b.cls === 'infected' ? lw * 1.6 : lw;
-    g.setLineDash(b.cls === 'infected' && b.conf < UNSURE_CONF ? [lw * 3, lw * 2] : []);
+    const k = kind(b);
+    if (k === 'rbc' && !$('showRbc').checked) continue;
+    g.strokeStyle = COLORS[k]; g.lineWidth = k === 'rbc' ? lw : lw * 1.6;
+    g.setLineDash(k === 'infected' && b.conf < UNSURE_CONF ? [lw * 3, lw * 2] : []);
     g.strokeRect(b.x1, b.y1, b.x2 - b.x1, b.y2 - b.y1);
   }
   g.restore();
@@ -214,15 +309,16 @@ function zoomTo(b) {
   const w = b.x2 - b.x1, h = b.y2 - b.y1, m = Math.max(w, h) * 0.8;
   g.clearRect(0, 0, 320, 320);
   g.drawImage(f.img, b.x1 - m / 2, b.y1 - m / 2, w + m, h + m, 0, 0, 320, 320);
-  const label = { infected: 'Infected red cell', rbc: 'Healthy red cell', wbc: 'White blood cell' }[b.cls];
-  $('zoomText').innerHTML = `<b>${label}</b> · AI confidence ${(b.conf * 100).toFixed(0)}%` +
-    (b.cls === 'infected' && b.conf < UNSURE_CONF ? '<br><span class="hint">Uncertain: check this cell by eye.</span>' : '');
+  const k = kind(b), label = { infected: 'Infected red cell', rbc: 'Red cell', wbc: 'White blood cell', abn: 'Red cell' }[k];
+  const sh = b.shape ? `<br>Shape: <b>${SHAPE_INFO[b.shape][0]}</b> (${(b.sconf * 100).toFixed(0)}%). ${SHAPE_INFO[b.shape][1]}` : '';
+  $('zoomText').innerHTML = `<b>${label}</b>${k === 'infected' ? ` · AI confidence ${(b.conf * 100).toFixed(0)}%` : ''}${sh}` +
+    (k === 'infected' && b.conf < UNSURE_CONF ? '<br><span class="hint">Uncertain: check this cell by eye.</span>' : '');
   $('zoom').showModal();
 }
 $('canvas').onclick = (e) => {
   const c = e.target, r = c.getBoundingClientRect();
   const x = ((e.clientX - r.left) * c.width) / r.width, y = ((e.clientY - r.top) * c.height) / r.height;
-  const hit = fields[cur].boxes.filter((b) => x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2 && (b.cls !== 'rbc' || $('showRbc').checked))
+  const hit = fields[cur].boxes.filter((b) => x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2 && (kind(b) !== 'rbc' || $('showRbc').checked))
     .sort((a, b) => (a.x2 - a.x1) - (b.x2 - b.x1))[0];
   if (hit) zoomTo(hit);
 };
@@ -254,22 +350,77 @@ const TEXT = {
     ],
   },
 };
+const SHAPE_TEXT = {
+  en: {
+    abn: ['ABNORMAL', 'Abnormal red-cell shapes', 'A pattern linked to anaemia was found. Confirm with a blood count and a specialist.'],
+    norm: ['NORMAL', 'Red-cell shapes look normal', 'No anaemia-related shape pattern in the fields examined.'],
+    few: ['TOO FEW CELLS', 'Not enough cells to judge', `Fewer than ${MIN_SHAPE_CELLS} red cells were found. Add more fields.`],
+    flags: {
+      thal: ['Thalassaemia / iron-deficiency pattern', 'Many target, pale or small cells. Check haemoglobin, MCV and ferritin; consider Hb electrophoresis for thalassaemia.'],
+      sphero: ['Spherocytes', 'Suggests hereditary spherocytosis or immune haemolysis. Check bilirubin, reticulocytes and a Coombs test.'],
+      ellipto: ['Elliptocytes / ovalocytes', 'Seen in hereditary elliptocytosis and iron deficiency.'],
+      schisto: ['Red-cell fragments', 'Can mean serious haemolysis (e.g. HUS, DIC). Needs urgent review.'],
+      macro: ['Large cells', 'Suggests vitamin B12 or folate deficiency. Check MCV and B12/folate levels.'],
+      tear: ['Teardrop cells', 'Can point to a bone-marrow problem. Refer for review.'],
+    },
+    report: (h) => [
+      `The shape AI checked ${h.checked} red cells: ${h.abnormal} (${h.abnPct.toFixed(0)}%) do not look normal.`,
+      h.flags.length ? `Flagged: ${h.flags.map((f) => `${SHAPE_TEXT.en.flags[f.id][0].toLowerCase()} (${f.pct.toFixed(0)}% of cells)`).join('; ')}.` : '',
+      'Shape screening (beta) is trained on Chula RBC-12 smears; it cannot measure haemoglobin. Confirm with a full blood count.',
+    ],
+  },
+  ur: {
+    abn: ['غیر معمولی', 'سرخ خلیوں کی شکل غیر معمولی ہے', 'خون کی کمی سے جڑا نمونہ ملا ہے۔ خون کے ٹیسٹ اور ماہر سے تصدیق کریں۔'],
+    norm: ['نارمل', 'سرخ خلیوں کی شکل نارمل ہے', 'جانچے گئے حصوں میں خون کی کمی والا کوئی نمونہ نہیں ملا۔'],
+    few: ['خلیے کم ہیں', 'فیصلے کے لیے خلیے کافی نہیں', 'مزید تصاویر شامل کریں۔'],
+    flags: {
+      thal: ['تھیلیسیمیا / آئرن کی کمی کا نمونہ', 'بہت سے ٹارگٹ، پھیکے یا چھوٹے خلیے۔ ہیموگلوبن، MCV اور فیریٹن چیک کریں۔'],
+      sphero: ['اسفیروسائٹس', 'موروثی اسفیروسائٹوسس یا خلیوں کے ٹوٹنے کی علامت۔'],
+      ellipto: ['بیضوی خلیے', 'موروثی بیماری یا آئرن کی کمی میں ملتے ہیں۔'],
+      schisto: ['ٹوٹے ہوئے خلیے', 'سنگین بیماری کی علامت ہو سکتی ہے۔ فوری معائنہ کریں۔'],
+      macro: ['بڑے خلیے', 'وٹامن B12 یا فولیٹ کی کمی کی علامت۔'],
+      tear: ['آنسو نما خلیے', 'ہڈی کے گودے کا مسئلہ ہو سکتا ہے۔'],
+    },
+    report: (h) => [
+      `شکل والی AI نے ${h.checked} سرخ خلیے جانچے: ${h.abnormal} (${h.abnPct.toFixed(0)}٪) نارمل نہیں لگتے۔`,
+      h.flags.length ? `نشاندہی: ${h.flags.map((f) => SHAPE_TEXT.ur.flags[f.id][0]).join('، ')}۔` : '',
+      'یہ صرف اسکریننگ ہے۔ مکمل خون کے ٹیسٹ (CBC) سے تصدیق کریں۔',
+    ],
+  },
+};
+const VCLASS = { abn: 'abn', norm: 'neg', few: 'poss', pos: 'pos', poss: 'poss', neg: 'neg' };
 const kpi = (k, v, d) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
 
 function render() {
-  const s = slide, f = fields[cur], [lbl, title, note] = TEXT[lang][s.verdict];
-  $('verdict').className = `verdict ${s.verdict}`;
-  $('verdict').innerHTML = `<span class="lbl">${lbl}</span><b>${title}</b><small>${note}</small>`;
-  const exp = expert ? ` <small>expert ${expert.infected}</small>` : '';
-  $('kpis').innerHTML =
-    kpi('Parasitemia', `${s.parasitemia.toFixed(2)}%`, 'Share of red cells that are infected. Used to judge how severe an infection is.') +
-    kpi('Infected cells', `${s.infected}${exp}`, `${s.strong} confident, ${s.unsure} uncertain.`) +
-    kpi('Red cells counted', s.red, `Across ${s.fields} field${s.fields === 1 ? '' : 's'}. More fields give a more reliable count.`) +
-    kpi('White cells', s.wbc, 'Counted for completeness; not used in the verdict.') +
-    kpi('Analysis time', `${fields.reduce((a, x) => a + x.ms, 0)} ms`, 'On this device. No image was uploaded.');
+  const s = slide, f = fields[cur], h = s.shapes, ST = SHAPE_TEXT[lang];
+  const vk = mode === 'anaemia' ? h.verdict : s.verdict;
+  const [lbl, title, note] = mode === 'anaemia' ? ST[vk] : TEXT[lang][vk];
+  $('verdict').className = `verdict ${VCLASS[vk]}`;
+  $('verdict').innerHTML = `<span class="lbl">${lbl}</span><b>${title}</b><small>${note}</small>` +
+    (mode === 'both' ? `<small>Red-cell shapes: <b>${ST[h.verdict][0]}</b>. ${ST[h.verdict][1]}.</small>` : '');
+  const exp = expert && mode !== 'anaemia' && expert.infected !== undefined ? ` <small>expert ${expert.infected}</small>` : '';
+  const time = kpi('Analysis time', `${fields.reduce((a, x) => a + x.ms, 0)} ms`, 'On this device. No image was uploaded.');
+  const main = h && h.flags.length ? ST.flags[h.flags[0].id][0] : '—';
+  const shapeKpis = h ? kpi('Abnormal shapes', `${h.abnPct.toFixed(0)}%`, `${h.abnormal} of ${h.checked} red cells do not look normal.`) +
+    kpi('Main finding', `<span class="vs">${main}</span>`, h.flags.length ? `${h.flags[0].pct.toFixed(0)}% of cells. Flag raised above a set share of cells.` : 'No shape pattern reached its flag level.') : '';
+  $('kpis').innerHTML = mode === 'anaemia'
+    ? kpi('Red cells checked', h.checked, `Across ${s.fields} field${s.fields === 1 ? '' : 's'}. Each cell is cut out and its shape named.`) + shapeKpis + time
+    : kpi('Parasitemia', `${s.parasitemia.toFixed(2)}%`, 'Share of red cells that are infected. Used to judge how severe an infection is.') +
+      kpi('Infected cells', `${s.infected}${exp}`, `${s.strong} confident, ${s.unsure} uncertain.`) +
+      kpi('Red cells counted', s.red, `Across ${s.fields} field${s.fields === 1 ? '' : 's'}. More fields give a more reliable count.`) +
+      (mode === 'both' ? shapeKpis : kpi('White cells', s.wbc, 'Counted for completeness; not used in the verdict.')) + time;
+  $('infPanel').hidden = mode === 'anaemia';
+  $('shapePanel').hidden = !h;
+  if (h) {
+    $('shapeFlags').innerHTML = h.flags.map((x) => `<div class="flag"><b>${ST.flags[x.id][0]}</b> · ${x.pct.toFixed(0)}% of cells<br>${ST.flags[x.id][1]}</div>`).join('');
+    const exp2 = expert && mode === 'anaemia' ? expert : null;
+    $('shapes').innerHTML = Object.entries(h.counts).sort((a, b) => b[1] - a[1]).map(([k, n]) =>
+      `<div class="row ${k}"><span>${SHAPE_INFO[k][0]}</span><i style="width:${Math.max(2, (100 * n) / h.checked)}%"></i><span class="mono">${n} · ${((100 * n) / h.checked).toFixed(0)}%</span>` +
+      `<span class="d">${SHAPE_INFO[k][1]}${exp2 ? ` Expert count: ${exp2[k] || 0}.` : ''}</span></div>`).join('') || '<p class="hint">No red cells found.</p>';
+  }
   $('fieldNo').textContent = `${cur + 1} of ${fields.length} · ${f.name}`;
   $('fields').innerHTML = fields.length > 1 ? fields.map((x, i) =>
-    `<button class="${i === cur ? 'on' : ''}" data-i="${i}">Field ${i + 1}: ${x.sum.infected} inf.</button>`).join('') : '';
+    `<button class="${i === cur ? 'on' : ''}" data-i="${i}">Field ${i + 1}: ${mode === 'anaemia' ? `${x.boxes.filter((b) => kind(b) === 'abn').length} abn.` : `${x.sum.infected} inf.`}</button>`).join('') : '';
   const inf = f.boxes.filter((b) => b.cls === 'infected').sort((a, b) => b.conf - a.conf);
   $('cellTable').innerHTML = inf.length
     ? '<tr><th>#</th><th>AI confidence</th><th>Status</th></tr>' + inf.map((b, i) =>
@@ -279,8 +430,11 @@ function render() {
   $('cellTable').querySelectorAll('tr.click').forEach((tr) => tr.onclick = () => zoomTo(inf[tr.dataset.i]));
   $('fields').querySelectorAll('button').forEach((b) => b.onclick = () => { cur = Number(b.dataset.i); render(); });
   $('report').dir = lang === 'ur' ? 'rtl' : 'ltr';
-  $('report').innerHTML = TEXT[lang].report(s).filter(Boolean).map((p) => `<p>${p}</p>`).join('');
+  $('report').innerHTML = reportLines(lang).map((p) => `<p>${p}</p>`).join('');
   draw();
+}
+function reportLines(l) {
+  return [...(mode !== 'anaemia' ? TEXT[l].report(slide) : []), ...(slide.shapes ? SHAPE_TEXT[l].report(slide.shapes) : [])].filter(Boolean);
 }
 
 $('showRbc').onchange = draw;
@@ -302,7 +456,8 @@ function saveHistory(list) { localStorage.setItem('hs-history', JSON.stringify(l
 $('save').onclick = () => {
   const list = getHistory();
   list.unshift({ id: $('sampleId').value, patient: $('patient').value.trim() || '—', date: new Date().toISOString(),
-    fields: slide.fields, red: slide.red, infected: slide.infected, parasitemia: slide.parasitemia, verdict: slide.verdict });
+    fields: slide.fields, red: slide.red, infected: slide.infected, parasitemia: slide.parasitemia, verdict: slide.verdict, mode,
+    shape: slide.shapes ? slide.shapes.verdict : null, abnPct: slide.shapes ? slide.shapes.abnPct : 0 });
   saveHistory(list);
   $('save').textContent = 'Saved ✓'; setTimeout(() => $('save').textContent = 'Save to worklist', 1500);
   newSampleId();
@@ -312,10 +467,13 @@ function renderWorklist() {
   if (!list.length) { $('wl').innerHTML = '<tr><td class="hint">No saved analyses yet. Run an analysis and press "Save to worklist".</td></tr>'; return; }
   $('wl').innerHTML = '<tr><th>Date</th><th>Sample</th><th>Patient</th><th>Result</th><th>Parasitemia</th><th>Trend</th><th></th></tr>' +
     list.map((r, i) => {
-      const prev = list.slice(i + 1).find((p) => p.patient === r.patient && r.patient !== '—');
+      const mal = r.mode !== 'anaemia';
+      const prev = mal && list.slice(i + 1).find((p) => p.patient === r.patient && r.patient !== '—' && p.mode !== 'anaemia');
       const trend = !prev ? '' : r.parasitemia > prev.parasitemia ? '↑ rising' : r.parasitemia < prev.parasitemia ? '↓ falling' : '→ same';
+      const chips = (mal ? `<span class="chip ${r.verdict}">Malaria ${TEXT.en[r.verdict][0]}</span> ` : '') +
+        (r.shape ? `<span class="chip ${r.shape === 'norm' ? 'norm' : 'abn'}">Shapes ${SHAPE_TEXT.en[r.shape][0]}</span>` : '');
       return `<tr><td class="mono">${r.date.slice(0, 16).replace('T', ' ')}</td><td class="mono">${r.id}</td><td>${r.patient}</td>` +
-        `<td><span class="chip ${r.verdict}">${TEXT.en[r.verdict][0]}</span></td><td class="mono">${r.parasitemia.toFixed(2)}% <span class="hint">(${r.infected}/${r.red})</span></td>` +
+        `<td>${chips}</td><td class="mono">${mal ? `${r.parasitemia.toFixed(2)}% <span class="hint">(${r.infected}/${r.red})</span>` : `— <span class="hint">(${r.abnPct.toFixed(0)}% abnormal shapes)</span>`}</td>` +
         `<td>${trend}</td><td><button class="btn ghost" data-del="${i}">Delete</button></td></tr>`;
     }).join('');
   $('wl').querySelectorAll('[data-del]').forEach((b) => b.onclick = () => {
@@ -325,14 +483,17 @@ function renderWorklist() {
 
 // ---------- PDF (print) ----------
 $('print').onclick = () => {
-  const s = slide, [lbl, title] = TEXT.en[s.verdict];
-  $('printout').innerHTML = `<h2>HemaScope · Malaria screening report</h2>
+  const s = slide, h = s.shapes, [lbl, title] = mode === 'anaemia' ? SHAPE_TEXT.en[h.verdict] : TEXT.en[s.verdict];
+  const test = { malaria: 'Malaria screening', anaemia: 'Red-cell shape (anaemia) screening', both: 'Malaria and red-cell shape screening' }[mode];
+  const shapeRows = h ? `<tr><td>Cells shape-checked</td><td>${h.checked}</td><td>Abnormal shapes</td><td>${h.abnPct.toFixed(0)}%</td></tr>
+    <tr><td>Shapes</td><td colspan="3">${Object.entries(h.counts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${SHAPE_INFO[k][0]}: ${n}`).join(', ')}</td></tr>` : '';
+  $('printout').innerHTML = `<h2>HemaScope · ${test} report</h2>
     <table><tr><td>Sample ID</td><td>${$('sampleId').value}</td><td>Patient ID</td><td>${$('patient').value || '—'}</td></tr>
     <tr><td>Date</td><td>${new Date().toLocaleString()}</td><td>Fields examined</td><td>${s.fields}</td></tr></table>
     <h3>Result: ${lbl}, ${title}</h3>
     <table><tr><td>Red cells</td><td>${s.red}</td><td>Infected</td><td>${s.infected}</td></tr>
-    <tr><td>Parasitemia</td><td>${s.parasitemia.toFixed(2)}%</td><td>White cells</td><td>${s.wbc}</td></tr></table>
-    ${TEXT[lang].report(s).filter(Boolean).map((p) => `<p dir="${lang === 'ur' ? 'rtl' : 'ltr'}">${p}</p>`).join('')}
+    <tr><td>Parasitemia</td><td>${mode === 'anaemia' ? 'n/a' : `${s.parasitemia.toFixed(2)}%`}</td><td>White cells</td><td>${s.wbc}</td></tr>${shapeRows}</table>
+    ${reportLines(lang).map((p) => `<p dir="${lang === 'ur' ? 'rtl' : 'ltr'}">${p}</p>`).join('')}
     <img src="${$('canvas').toDataURL('image/jpeg', 0.85)}" alt="Annotated field">
     <p><i>Generated on-device by HemaScope (${metrics ? metrics.model : 'YOLO'}). Screening aid only; confirm by microscopy.</i></p>`;
   print();
@@ -352,6 +513,14 @@ function showMetrics(m) {
     kpi('Recall', `${m.infected_recall}%`, 'Of all infected cells, this many were found.') +
     kpi('Red-cell detection', `${m.ap50.rbc}%`, 'AP50: how well it finds and outlines red cells.') +
     kpi('Clean-slide false alarms', `${m.clean_false_alarms}/${m.slides_clean}`, 'Very few clean slides exist in this dataset, so this is rough.');
+}
+function showShapeMetrics(m) {
+  const total = Object.values(m.per_class).reduce((a, x) => a + x.total, 0);
+  $('shapeSrc').textContent = `${m.model} · ${m.overall_accuracy}% of ${total} test cells named correctly · ${m.dataset}`;
+  $('shapeMetrics').innerHTML = Object.entries(m.per_class).sort((a, b) => b[1].accuracy - a[1].accuracy).map(([k, x]) =>
+    `<div class="row ${k}"><span>${SHAPE_INFO[k][0]}</span><i style="width:${x.accuracy}%"></i><span class="mono">${x.accuracy}%</span>` +
+    `<span class="d">${x.correct} of ${x.total} test cells.${x.accuracy < 60 ? ' Weak: small cells are hard to tell apart by shape alone.' : ''}</span></div>`).join('');
+  $('homeStats').insertAdjacentHTML('beforeend', kpi('Cell shapes named', `${m.overall_accuracy}%`, `Anaemia module: ${total} test cells, 12 shapes.`));
 }
 
 // ---------- start ----------
