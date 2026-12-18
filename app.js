@@ -18,6 +18,9 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 // ---------- shell: pages, network, ids ----------
 const PAGES = { analyse: 'New analysis', worklist: 'Worklist', performance: 'Model performance', about: 'About' };
 function route() {
+  const first = !localStorage.getItem('hs-entered') && !location.hash;
+  $('home').hidden = !(first || location.hash === '#home');
+  if (!$('home').hidden) { $('home').scrollTop = 0; return; }
   const p = (location.hash.slice(1) || 'analyse');
   const page = PAGES[p] ? p : 'analyse';
   for (const k in PAGES) $(`page-${k}`).hidden = k !== page;
@@ -26,6 +29,11 @@ function route() {
   if (page === 'worklist') renderWorklist();
 }
 addEventListener('hashchange', route);
+document.querySelectorAll('.enter').forEach((b) => b.onclick = () => {
+  localStorage.setItem('hs-entered', '1');
+  if (location.hash === '#analyse') route(); else location.hash = 'analyse';
+});
+document.querySelector('a[href="#home-how"]').onclick = (e) => { e.preventDefault(); $('home-how').scrollIntoView({ behavior: 'smooth' }); };
 
 function setNet() {
   $('net').textContent = navigator.onLine ? 'Online' : 'Offline, still working';
@@ -42,7 +50,7 @@ function newSampleId() {
 // ---------- loading ----------
 async function loadModel() {
   try {
-    session = await ort.InferenceSession.create('model/model.onnx', { executionProviders: ['wasm'] });
+    session = await ort.InferenceSession.create(`model/model.onnx?v=${metrics ? `${metrics.model}-${metrics.mAP50}` : 0}`, { executionProviders: ['wasm'] });
     $('modelTag').textContent = `Model ${metrics ? metrics.model : 'YOLO'} · ready`;
   } catch { $('modelTag').textContent = 'Model not installed'; }
 }
@@ -333,6 +341,11 @@ $('print').onclick = () => {
 // ---------- performance page ----------
 function showMetrics(m) {
   $('perfSrc').textContent = `${m.model} · ${m.test_images} held-out test images · ${m.dataset}`;
+  $('homeStats').innerHTML =
+    kpi('Malaria slides flagged', `${Math.round((100 * m.slides_caught) / m.slides_infected)}%`, `${m.slides_caught} of ${m.slides_infected} infected test slides called POSITIVE.`) +
+    kpi('Flags correct', `${m.infected_precision}%`, 'Of cells marked infected, this many really were.') +
+    kpi('Red cells found', `${m.ap50.rbc}%`, 'How well it finds and outlines red cells (AP50).') +
+    kpi('Speed', '~1 s', 'Per photo, on an ordinary laptop, offline.');
   $('metrics').innerHTML =
     kpi('Infected slides flagged', `${m.slides_caught}/${m.slides_infected}`, `${Math.round((100 * m.slides_caught) / m.slides_infected)}% of malaria slides called POSITIVE.`) +
     kpi('Precision', `${m.infected_precision}%`, 'Of cells marked infected, this many really were.') +

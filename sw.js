@@ -1,5 +1,6 @@
-// Offline support: serve from cache, refresh the cache in the background.
-const CACHE = 'hemascope-v2';
+// Offline support. App files: network first (always fresh), cache when offline.
+// Big, unchanging files (the AI model, CDN libraries, fonts): cache first.
+const CACHE = 'hemascope-v3';
 const CORE = ['./', 'index.html', 'style.css', 'app.js', 'icon.svg', 'manifest.json'];
 
 self.addEventListener('install', (e) => {
@@ -12,12 +13,11 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  const heavy = url.origin !== location.origin || url.pathname.endsWith('.onnx') || url.pathname.includes('/samples/');
   e.respondWith(caches.open(CACHE).then(async (cache) => {
-    const hit = await cache.match(e.request);
-    const fresh = fetch(e.request).then((res) => {
-      if (res.ok || res.type === 'opaque') cache.put(e.request, res.clone());
-      return res;
-    }).catch(() => hit);
-    return hit || fresh;
+    const save = (res) => { if (res.ok || res.type === 'opaque') cache.put(e.request, res.clone()); return res; };
+    if (heavy) return (await cache.match(e.request)) || fetch(e.request).then(save);
+    try { return save(await fetch(e.request)); } catch { return (await cache.match(e.request)) || Response.error(); }
   }));
 });

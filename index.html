@@ -12,9 +12,61 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<section id="home" class="home" hidden>
+  <header class="home-top">
+    <div class="logo"><img src="icon.svg" alt="" width="30" height="30"><div><b>HemaScope</b><small>Hematology AI</small></div></div>
+    <button class="btn primary enter">Enter HemaScope</button>
+  </header>
+  <div class="home-hero">
+    <div>
+      <p class="eyebrow">AI blood-smear screening for every lab</p>
+      <h1>Every cell, <span class="grad">counted.</span></h1>
+      <p class="lead">HemaScope looks at a photo of a blood smear and, in about a second, marks every malaria-infected red cell, counts them and writes a report in English or Urdu. It runs entirely on the lab's own device: no internet needed, and no patient image ever leaves the building.</p>
+      <div class="home-cta"><button class="btn primary big enter">Enter HemaScope</button><a class="btn dark big" href="#home-how">How it works</a></div>
+      <p class="fine">Screening aid for trained lab staff. Not a diagnosis.</p>
+    </div>
+    <div class="scope" aria-hidden="true">
+      <div class="cell c1"></div><div class="cell c2"></div><div class="cell c3 inf"></div>
+      <div class="cell c4"></div><div class="cell c5"></div><div class="cell c6 inf"></div><div class="scan"></div>
+    </div>
+  </div>
+  <div class="home-body">
+    <div class="home-sec">
+      <h2>The problem</h2>
+      <p>Malaria and anaemia are confirmed by a trained person counting cells under a microscope, one slide at a time. It is slow and tiring, and rural labs often have no specialist and weak internet. Pakistan reports hundreds of thousands of malaria cases a year, and thalassaemia is one of its most common inherited blood disorders.</p>
+    </div>
+    <div class="home-sec" id="home-how">
+      <h2>How it works</h2>
+      <ol class="how">
+        <li><b>1 · Photo</b><span>Photograph the stained smear through the microscope, or upload images.</span></li>
+        <li><b>2 · Detect</b><span>A YOLO object-detection AI finds every red cell, white cell and infected cell.</span></li>
+        <li><b>3 · Count</b><span>It computes parasitemia, the % of red cells infected, across all photos of the slide.</span></li>
+        <li><b>4 · Report</b><span>A clear verdict, the marked image and a report in English or Urdu, saved as PDF.</span></li>
+      </ol>
+    </div>
+    <div class="home-sec">
+      <h2>Built for real labs</h2>
+      <div class="feat">
+        <div><b>Works offline</b><span>After the first visit, it runs with no internet at all.</span></div>
+        <div><b>Private by design</b><span>Images are analysed on the device and never uploaded.</span></div>
+        <div><b>About 1 second per field</b><span>Combine several fields of a slide into one result.</span></div>
+        <div><b>Shows its work</b><span>Every infected cell is boxed; uncertain ones are flagged for a human to check.</span></div>
+        <div><b>English and Urdu</b><span>Reports staff and patients can read.</span></div>
+        <div><b>Patient worklist</b><span>Track a patient's parasitemia over repeat tests.</span></div>
+      </div>
+    </div>
+    <div class="home-sec">
+      <h2>Honest about accuracy <small>held-out test images</small></h2>
+      <div id="homeStats" class="kpis"></div>
+    </div>
+    <div class="home-end"><button class="btn primary big enter">Enter HemaScope</button></div>
+  </div>
+</section>
+
 <aside class="nav">
   <div class="logo"><img src="icon.svg" alt="" width="30" height="30"><div><b>HemaScope</b><small>Hematology AI</small></div></div>
   <nav>
+    <a href="#home">Home</a>
     <a href="#analyse" class="on">New analysis</a>
     <a href="#worklist">Worklist <span id="wlCount" class="badge">0</span></a>
     <a href="#performance">Model performance</a>
