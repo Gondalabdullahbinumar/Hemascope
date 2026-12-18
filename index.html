@@ -3,86 +3,159 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HemaScope: offline malaria screening</title>
-<meta name="description" content="Screen a blood-smear photo for malaria in your browser. Works offline. Photos never leave your device.">
+<title>HemaScope · Hematology AI</title>
+<meta name="description" content="On-device malaria screening for blood-smear images. Works offline; images never leave the device.">
 <meta name="theme-color" content="#0b1220">
 <link rel="icon" href="icon.svg">
 <link rel="manifest" href="manifest.json">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Noto+Nastaliq+Urdu&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Noto+Nastaliq+Urdu&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<section class="hero">
-  <header class="top">
-    <div class="brand"><img src="icon.svg" alt="" width="28" height="28"> HemaScope</div>
-    <span id="net" class="pill">Online</span>
-  </header>
-  <div class="hero-body">
-    <div>
-      <p class="eyebrow">Offline malaria screening</p>
-      <h1>Every cell, <span class="grad">counted.</span></h1>
-      <p class="lead">Photograph a blood smear. In about a second, the AI on this device marks every infected red cell and works out the parasitemia. No internet needed after the first visit, and photos never leave the phone.</p>
-      <a class="btn primary" href="#analyse">Screen a slide</a>
-      <p class="warn">Screening aid for trained lab staff. Not a diagnosis.</p>
-    </div>
-    <div class="scope" aria-hidden="true">
-      <div class="cell c1"></div><div class="cell c2"></div><div class="cell c3 inf"></div>
-      <div class="cell c4"></div><div class="cell c5"></div><div class="cell c6 inf"></div>
-      <div class="scan"></div>
-    </div>
+<aside class="nav">
+  <div class="logo"><img src="icon.svg" alt="" width="30" height="30"><div><b>HemaScope</b><small>Hematology AI</small></div></div>
+  <nav>
+    <a href="#analyse" class="on">New analysis</a>
+    <a href="#worklist">Worklist <span id="wlCount" class="badge">0</span></a>
+    <a href="#performance">Model performance</a>
+    <a href="#about">About</a>
+  </nav>
+  <div class="navfoot">
+    <div><span class="dot" id="netDot"></span><span id="net">Online</span></div>
+    <div class="mono" id="modelTag">Model loading…</div>
+    <div>Images stay on this device</div>
   </div>
-</section>
+</aside>
 
-<main>
-  <section id="analyse" class="card">
-    <h2><span class="num">1</span> Pick a slide</h2>
-    <div class="pick">
-      <label class="btn primary">Upload or take a photo
-        <input id="file" type="file" accept="image/*" hidden>
-      </label>
-      <span class="hint">Giemsa-stained thin smear, 100x oil lens. Full-size photos work best.</span>
-    </div>
-    <p class="sub">Or try a test slide. Each one shows the expert's count.</p>
-    <div id="gallery" class="gallery"></div>
-    <p id="status" class="status" hidden></p>
-  </section>
+<div class="app">
+  <header class="bar">
+    <div><span class="crumb" id="crumb">HemaScope</span><h1 id="pageTitle">New analysis</h1></div>
+    <div class="bar-r"><span class="mono" id="today"></span><span class="tag">Screening aid · not a diagnosis</span></div>
+  </header>
 
-  <section id="result" class="card" hidden>
-    <h2><span class="num">2</span> Result</h2>
-    <div class="result">
-      <div class="viewer">
-        <canvas id="canvas"></canvas>
-        <label class="toggle"><input id="showRbc" type="checkbox"> Show healthy cells</label>
+  <!-- ANALYSE -->
+  <section id="page-analyse" class="page">
+    <div class="panel intro" id="intro">
+      <div class="intro-text">
+        <h2>Malaria screening from a blood-smear photo</h2>
+        <p>A lab worker photographs a stained blood smear through the microscope. HemaScope's AI looks at every cell, marks the ones infected by the malaria parasite, and writes a report, in about one second, on this device, even with no internet.</p>
+        <p class="hint">New here? Click any <b>reference slide</b> on the right to see a full result.</p>
       </div>
-      <div class="side">
-        <div id="verdict" class="verdict"></div>
-        <dl id="counts" class="counts"></dl>
-        <p id="timing" class="mono sub"></p>
-        <div class="lang">
-          <button class="chip on" data-lang="en">English</button>
-          <button class="chip" data-lang="ur">اردو</button>
+      <ol class="how">
+        <li><b>1 · Photo</b><span>Upload one or more photos of the same slide (each photo is one "field").</span></li>
+        <li><b>2 · Detect</b><span>The AI finds every red cell, white cell and infected cell.</span></li>
+        <li><b>3 · Count</b><span>It counts them and works out parasitemia: the % of red cells infected.</span></li>
+        <li><b>4 · Report</b><span>A verdict and report in English or Urdu, saved as PDF or to the worklist.</span></li>
+      </ol>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <h2>Sample intake</h2>
+        <div class="form">
+          <label>Patient ID<input id="patient" placeholder="e.g. PT-1042" autocomplete="off"></label>
+          <label>Sample ID<input id="sampleId" class="mono" readonly></label>
+          <label>Test panel<select id="panel"><option>Malaria screen (P. vivax)</option></select></label>
         </div>
-        <div id="report" class="report"></div>
-        <button id="print" class="btn">Save report as PDF</button>
+        <label id="drop" class="drop">
+          <input id="file" type="file" accept="image/*" multiple hidden>
+          <b>Drop smear photos here, or click to browse</b>
+          <span>Giemsa-stained thin smear, 100× oil lens, full-size photo. Add several fields of one slide for a whole-slide result.</span>
+        </label>
+        <label class="btn ghost full">Take a photo with the camera<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>
+      </div>
+      <div class="panel">
+        <h2>Reference slides <small>real test images, counted by experts</small></h2>
+        <div id="gallery" class="gallery"></div>
+      </div>
+    </div>
+
+    <div id="progress" class="panel steps" hidden>
+      <h2>Analysing</h2>
+      <ol><li data-s="prep">Preparing image</li><li data-s="detect">Detecting cells</li><li data-s="classify">Checking for infected cells</li><li data-s="report">Writing report</li></ol>
+    </div>
+
+    <div id="result" hidden>
+      <div class="summary panel">
+        <div id="verdict" class="verdict"></div>
+        <div id="kpis" class="kpis"></div>
+      </div>
+      <div class="grid-res">
+        <div class="panel">
+          <div class="viewhead">
+            <h2>Annotated field <span id="fieldNo" class="mono"></span></h2>
+            <div class="tools">
+              <label class="sw" title="Also draw boxes around the healthy red cells"><input id="showRbc" type="checkbox"> Show healthy cells</label>
+              <label class="sw" title="Slide to compare the original photo with the AI's marks"><input id="compare" type="checkbox"> Before / after</label>
+            </div>
+          </div>
+          <div class="viewer"><canvas id="canvas"></canvas></div>
+          <input id="split" type="range" min="0" max="100" value="50" hidden aria-label="Before / after position">
+          <div class="legend">
+            <span><i class="k inf"></i>Infected cell</span><span><i class="k unsure"></i>Uncertain, check by eye</span>
+            <span><i class="k rbc"></i>Healthy red cell</span><span><i class="k wbc"></i>White cell</span>
+            <span class="hint">Click any box for a close-up.</span>
+          </div>
+          <div id="fields" class="fields"></div>
+        </div>
+        <div class="col">
+          <div class="panel">
+            <h2>Infected cells found <small>highest confidence first</small></h2>
+            <table class="tbl" id="cellTable"></table>
+          </div>
+          <div class="panel">
+            <div class="viewhead"><h2>Report</h2>
+              <div class="seg"><button data-lang="en" class="on">English</button><button data-lang="ur">اردو</button></div></div>
+            <div id="report" class="report"></div>
+            <div class="actions">
+              <button id="save" class="btn primary">Save to worklist</button>
+              <button id="print" class="btn">Export PDF</button>
+              <button id="new" class="btn ghost">New sample</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="card">
-    <h2>How accurate is it?</h2>
-    <div id="metrics" class="metrics"><p class="sub">Accuracy appears here once the model is loaded.</p></div>
+  <!-- WORKLIST -->
+  <section id="page-worklist" class="page" hidden>
+    <div class="panel">
+      <h2>Saved analyses <small>kept in this browser only; nothing is uploaded</small></h2>
+      <p class="hint">Each saved result is one sample. For a patient tested more than once, the arrow shows whether parasitemia went up or down since the last test, a quick way to follow treatment.</p>
+      <table class="tbl" id="wl"></table>
+    </div>
   </section>
 
-  <section class="card about">
-    <h2>About</h2>
-    <p>HemaScope finds red cells, white cells and malaria-infected red cells (<i>P. vivax</i>, all four life stages) with a small object-detection model (YOLO11n), then works out parasitemia: infected red cells divided by all red cells.</p>
-    <p>Trained on BBBC041v1, expert-labelled thin smears from the Broad Bioimage Benchmark Collection (Ljosa et al., <i>Nature Methods</i> 2012).</p>
-    <p>Not tested on <i>P. falciparum</i>, sickle-cell or leukaemia slides. Phone photos through a microscope may score lower than lab images. Always confirm by microscopy.</p>
+  <!-- PERFORMANCE -->
+  <section id="page-performance" class="page" hidden>
+    <div class="panel"><h2>How accurate is it? <small id="perfSrc"></small></h2><div id="metrics" class="kpis"></div></div>
+    <div class="panel">
+      <h2>What the numbers mean</h2>
+      <ul class="plain">
+        <li><b>Infected slides flagged</b>: of the test slides that really had malaria, how many the app called POSITIVE. For screening, this matters most.</li>
+        <li><b>Precision</b>: of the cells the app marks as infected, how many really are.</li>
+        <li><b>Recall</b>: of all infected cells, how many the app finds. It misses some, which is why every result says "confirm by microscopy".</li>
+        <li><b>Clean slides</b>: only a handful of malaria-free slides exist in this dataset, so the false-alarm figure is rough.</li>
+        <li>All numbers come from held-out test images the AI never saw during training.</li>
+      </ul>
+    </div>
   </section>
-</main>
 
-<footer>HemaScope · Banao Express 2026</footer>
+  <!-- ABOUT -->
+  <section id="page-about" class="page" hidden>
+    <div class="panel about">
+      <h2>About HemaScope</h2>
+      <p><b>The problem.</b> Malaria is diagnosed by a trained person counting parasites under a microscope: slow, tiring, and hard to staff in rural labs.</p>
+      <p><b>What HemaScope does.</b> An object-detection AI (YOLO) finds red cells, white cells and infected red cells (<i>P. vivax</i>, all four life stages) in a smear photo, then computes parasitemia: infected red cells ÷ all red cells. It is a second pair of eyes that highlights where to look.</p>
+      <p><b>Built for low-resource labs.</b> The AI runs inside the browser (onnxruntime-web). After the first visit it works with no internet, images are never uploaded, and reports come in English and Urdu.</p>
+      <p><b>Data.</b> BBBC041v1, expert-labelled thin smears from the Broad Bioimage Benchmark Collection (Ljosa et al., <i>Nature Methods</i> 2012).</p>
+      <p><b>Limits.</b> Not validated on <i>P. falciparum</i>, sickle-cell or leukaemia slides, or on phone photos through a microscope. It is a screening aid for trained staff, not a diagnosis.</p>
+    </div>
+  </section>
+</div>
+
+<dialog id="zoom"><canvas id="zoomCanvas" width="320" height="320"></canvas><p id="zoomText"></p><button class="btn" onclick="this.closest('dialog').close()">Close</button></dialog>
+<div id="printout" class="printout"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
 <script src="app.js"></script>
