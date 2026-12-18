@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HemaScope: offline malaria screening</title>
+<meta name="description" content="Screen a blood-smear photo for malaria in your browser. Works offline. Photos never leave your device.">
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" href="icon.svg">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Noto+Nastaliq+Urdu&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section class="hero">
+  <header class="top">
+    <div class="brand"><img src="icon.svg" alt="" width="28" height="28"> HemaScope</div>
+    <span id="net" class="pill">Online</span>
+  </header>
+  <div class="hero-body">
+    <div>
+      <p class="eyebrow">Offline malaria screening</p>
+      <h1>Every cell, <span class="grad">counted.</span></h1>
+      <p class="lead">Photograph a blood smear. In about a second, the AI on this device marks every infected red cell and works out the parasitemia. No internet needed after the first visit, and photos never leave the phone.</p>
+      <a class="btn primary" href="#analyse">Screen a slide</a>
+      <p class="warn">Screening aid for trained lab staff. Not a diagnosis.</p>
+    </div>
+    <div class="scope" aria-hidden="true">
+      <div class="cell c1"></div><div class="cell c2"></div><div class="cell c3 inf"></div>
+      <div class="cell c4"></div><div class="cell c5"></div><div class="cell c6 inf"></div>
+      <div class="scan"></div>
+    </div>
+  </div>
+</section>
+
+<main>
+  <section id="analyse" class="card">
+    <h2><span class="num">1</span> Pick a slide</h2>
+    <div class="pick">
+      <label class="btn primary">Upload or take a photo
+        <input id="file" type="file" accept="image/*" hidden>
+      </label>
+      <span class="hint">Giemsa-stained thin smear, 100x oil lens. Full-size photos work best.</span>
+    </div>
+    <p class="sub">Or try a test slide. Each one shows the expert's count.</p>
+    <div id="gallery" class="gallery"></div>
+    <p id="status" class="status" hidden></p>
+  </section>
+
+  <section id="result" class="card" hidden>
+    <h2><span class="num">2</span> Result</h2>
+    <div class="result">
+      <div class="viewer">
+        <canvas id="canvas"></canvas>
+        <label class="toggle"><input id="showRbc" type="checkbox"> Show healthy cells</label>
+      </div>
+      <div class="side">
+        <div id="verdict" class="verdict"></div>
+        <dl id="counts" class="counts"></dl>
+        <p id="timing" class="mono sub"></p>
+        <div class="lang">
+          <button class="chip on" data-lang="en">English</button>
+          <button class="chip" data-lang="ur">اردو</button>
+        </div>
+        <div id="report" class="report"></div>
+        <button id="print" class="btn">Save report as PDF</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>How accurate is it?</h2>
+    <div id="metrics" class="metrics"><p class="sub">Accuracy appears here once the model is loaded.</p></div>
+  </section>
+
+  <section class="card about">
+    <h2>About</h2>
+    <p>HemaScope finds red cells, white cells and malaria-infected red cells (<i>P. vivax</i>, all four life stages) with a small object-detection model (YOLO11n), then works out parasitemia: infected red cells divided by all red cells.</p>
+    <p>Trained on BBBC041v1, expert-labelled thin smears from the Broad Bioimage Benchmark Collection (Ljosa et al., <i>Nature Methods</i> 2012).</p>
+    <p>Not tested on <i>P. falciparum</i>, sickle-cell or leukaemia slides. Phone photos through a microscope may score lower than lab images. Always confirm by microscopy.</p>
+  </section>
+</main>
+
+<footer>HemaScope · Banao Express 2026</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
