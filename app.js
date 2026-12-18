@@ -96,6 +96,10 @@ async function detect(img) {
   for (let i = 0; i < N; i++) {
     let cls = 0, conf = d[4 * N + i];
     for (let c = 1; c < k; c++) if (d[(4 + c) * N + i] > conf) { conf = d[(4 + c) * N + i]; cls = c; }
+    // Screening: an infected cell often scores a little higher as "red cell". If its infected
+    // score passes the screening threshold, call it infected anyway, so it is not missed.
+    const infScore = d[6 * N + i];
+    if (cls !== 2 && infScore >= MIN_CONF[2]) { cls = 2; conf = infScore; }
     if (conf < MIN_CONF[cls]) continue;
     const cx = (d[i] - padX) / scale, cy = (d[N + i] - padY) / scale;
     const w = d[2 * N + i] / scale, h = d[3 * N + i] / scale;

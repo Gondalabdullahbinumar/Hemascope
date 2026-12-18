@@ -1,0 +1,17 @@
+{
+ "dataset": "BBBC041v1 test split",
+ "model": "YOLO11n",
+ "image_size": 1024,
+ "test_images": 120,
+ "mAP50": 84.8,
+ "ap50": {
+  "rbc": 95.6,
+  "infected": 73.9
+ },
+ "infected_precision": 80.5,
+ "infected_recall": 61.5,
+ "slides_infected": 115,
+ "slides_caught": 85,
+ "slides_clean": 5,
+ "clean_false_alarms": 3
+}

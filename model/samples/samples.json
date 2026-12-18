@@ -1,0 +1,50 @@
+[
+ {
+  "file": "slide1.jpg",
+  "expert": {
+   "rbc": 61,
+   "wbc": 0,
+   "infected": 0
+  }
+ },
+ {
+  "file": "slide2.jpg",
+  "expert": {
+   "rbc": 22,
+   "wbc": 0,
+   "infected": 2
+  }
+ },
+ {
+  "file": "slide3.jpg",
+  "expert": {
+   "rbc": 32,
+   "wbc": 0,
+   "infected": 2
+  }
+ },
+ {
+  "file": "slide4.jpg",
+  "expert": {
+   "rbc": 57,
+   "wbc": 0,
+   "infected": 3
+  }
+ },
+ {
+  "file": "slide5.jpg",
+  "expert": {
+   "rbc": 58,
+   "wbc": 0,
+   "infected": 6
+  }
+ },
+ {
+  "file": "slide6.jpg",
+  "expert": {
+   "rbc": 43,
+   "wbc": 0,
+   "infected": 8
+  }
+ }
+]
