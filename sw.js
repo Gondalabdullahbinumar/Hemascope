@@ -1,6 +1,6 @@
 // Offline support. App files: network first (always fresh), cache when offline.
 // Big, unchanging files (the AI model, CDN libraries, fonts): cache first.
-const CACHE = 'hemascope-v9';
+const CACHE = 'hemascope-v10';
 const CORE = ['./', 'index.html', 'style.css', 'app.js', 'icon.svg', 'manifest.json'];
 
 self.addEventListener('install', (e) => {
