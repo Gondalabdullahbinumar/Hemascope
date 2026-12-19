@@ -283,3 +283,5 @@ dialog.pin .actions { justify-content: flex-end; margin-top: 8px; }
   .tour-card { left: 10px !important; right: 10px; bottom: 10px; top: auto !important; width: auto; }
   .tour.center .tour-card { top: 50% !important; bottom: auto; transform: translateY(-50%); }
 }
+.tour-m { display: none; padding: 5px 10px; white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 960px) { .tour-m { display: inline-flex; } .bar-r { display: flex; align-items: center; gap: 8px; } }
