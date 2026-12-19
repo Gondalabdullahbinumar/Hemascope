@@ -34,6 +34,7 @@ function route() {
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.hash === `#${page}`));
   $('pageTitle').textContent = PAGES[page];
   if (page === 'worklist') renderWorklist();
+  if (page === 'analyse') maybeTour('intake');
 }
 addEventListener('hashchange', route);
 document.querySelectorAll('.enter').forEach((b) => b.onclick = () => {
@@ -446,6 +447,7 @@ function render() {
   $('report').dir = lang === 'ur' ? 'rtl' : 'ltr';
   $('report').innerHTML = reportLines(lang).map((p) => `<p>${p}</p>`).join('');
   draw();
+  maybeTour('result');
 }
 function reportLines(l) {
   return [...(mode !== 'anaemia' ? TEXT[l].report(slide) : []), ...(slide.shapes ? SHAPE_TEXT[l].report(slide.shapes) : [])].filter(Boolean);
@@ -662,6 +664,87 @@ function showShapeMetrics(m) {
       `<td class="num mono">${x.correct} / ${x.total}</td></tr>`).join('');
   $('homeStats').insertAdjacentHTML('beforeend', stat(`${m.overall_accuracy}%`, 'of cell shapes named correctly', `Anaemia test: ${total} test cells across 12 shapes.`));
 }
+
+// ---------- onboarding tour ----------
+// Two short tours, each shown once: "intake" when someone first opens the app, "result" on their first result.
+// Each step highlights one part of the screen and explains it in plain words.
+const TOURS = {
+  intake: [
+    { el: null, title: 'Welcome to HemaScope', text: 'This 30-second tour shows how to check a blood smear for malaria and anaemia. You can skip it at any time.' },
+    { el: '#panel', title: '1. Choose the test', text: 'Malaria finds infected red cells. Anaemia & thalassaemia looks at the shape of every red cell. "Both tests" does both from the same photo.' },
+    { el: '#drop', title: '2. Add smear photos', text: 'Drop or pick photos taken through the microscope, or use the camera. Several photos of one slide give one combined result.' },
+    { el: '#gallery', title: '3. No slide? Try a reference slide', text: 'These are real test images counted by experts. Each card shows whether the AI agreed with the expert, including the slides it gets wrong.' },
+    { el: '.nav a[href="#worklist"]', title: '4. Save and follow patients', text: 'Results you save go to the Worklist, locked with a PIN and encrypted on this device. Nothing is uploaded.' },
+    { el: null, title: 'Ready', text: 'Try a reference slide now to see a full result.', done: 'Try slide REF-5', act: () => document.querySelectorAll('#gallery .slide')[4]?.click() },
+  ],
+  result: [
+    { el: '#verdict', title: 'The verdict', text: 'Positive, possible or negative. "Possible" means the AI saw something weak: a person should look.' },
+    { el: '#kpis', title: 'The numbers', text: 'Parasitemia is the share of red cells infected. Each card says what its number means.' },
+    { el: '#canvas', title: 'See what the AI saw', text: 'Every finding is boxed. Dashed boxes are uncertain. Click any box for a close-up, or turn on "Before / after".' },
+    { el: '.seg', title: 'Report in English or Urdu', text: 'The written report switches language here, and "Export PDF" prints it.' },
+    { el: '#save', title: 'Save it', text: 'Saves the result to the Worklist. The first time, you will set a PIN.' },
+  ],
+};
+let tourRun = null;
+
+function maybeTour(name) {
+  if (localStorage.getItem(`hs-tour-${name}`) || tourRun || !$('home').hidden) return;
+  setTimeout(() => startTour(name), name === 'result' ? 900 : 500);
+}
+function startTour(name) {
+  if (tourRun) return;
+  localStorage.setItem(`hs-tour-${name}`, '1');
+  tourRun = { steps: TOURS[name], i: 0 };
+  $('tour').hidden = false;
+  showStep();
+}
+function endTour() {
+  $('tour').hidden = true; tourRun = null;
+}
+async function showStep() {
+  const { steps, i } = tourRun, s = steps[i], el = s.el && document.querySelector(s.el);
+  const visible = el && el.getClientRects().length;
+  $('tourStep').textContent = `${i + 1} of ${steps.length}`;
+  $('tourTitle').textContent = s.title; $('tourText').textContent = s.text;
+  $('tourBack').hidden = i === 0;
+  $('tourNext').textContent = s.done || (i === steps.length - 1 ? 'Done' : 'Next');
+  $('tour').classList.toggle('center', !visible);
+  if (visible) {
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    await new Promise((r) => setTimeout(r, 380));
+  }
+  placeTour();
+  $('tourNext').focus();
+}
+function placeTour() {
+  if (!tourRun) return;
+  const s = tourRun.steps[tourRun.i], el = s.el && document.querySelector(s.el), spot = $('tourSpot'), card = $('tourCard');
+  if (!el || !el.getClientRects().length) { spot.style.cssText = 'opacity:0'; card.style.cssText = ''; return; }
+  const r = el.getBoundingClientRect(), pad = 6;
+  spot.style.cssText = `opacity:1;left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px`;
+  if (innerWidth < 600) { card.style.cssText = ''; return; }          // phones: card sits at the bottom (CSS)
+  const w = card.offsetWidth, h = card.offsetHeight, gap = 14;
+  const below = r.bottom + gap + h < innerHeight, above = r.top - gap - h > 0;
+  let top = below ? r.bottom + gap : above ? r.top - gap - h : Math.max(12, innerHeight - h - 12);
+  let left = Math.min(Math.max(12, r.left), innerWidth - w - 12);
+  if (!below && !above && r.right + gap + w < innerWidth) { left = r.right + gap; top = Math.min(Math.max(12, r.top), innerHeight - h - 12); }
+  card.style.cssText = `left:${left}px;top:${top}px`;
+}
+$('tourNext').onclick = () => {
+  const s = tourRun.steps[tourRun.i];
+  if (tourRun.i < tourRun.steps.length - 1) { tourRun.i++; showStep(); return; }
+  endTour(); if (s.act) s.act();
+};
+$('tourBack').onclick = () => { if (tourRun.i > 0) { tourRun.i--; showStep(); } };
+$('tourSkip').onclick = endTour;
+addEventListener('keydown', (e) => { if (tourRun && e.key === 'Escape') endTour(); });
+addEventListener('resize', placeTour);
+addEventListener('scroll', placeTour, { passive: true, capture: true });
+document.querySelectorAll('.tourAgain').forEach((b) => b.onclick = () => {
+  localStorage.removeItem('hs-tour-intake'); localStorage.removeItem('hs-tour-result');
+  if (location.hash !== '#analyse') location.hash = 'analyse';
+  $('new').click(); setTimeout(() => startTour('intake'), 400);
+});
 
 // ---------- start ----------
 $('today').textContent = new Date().toDateString();

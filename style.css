@@ -266,3 +266,20 @@ dialog.pin .actions { justify-content: flex-end; margin-top: 8px; }
 .slide b { color: var(--ink); }
 .agree { font-style: normal; font-weight: 600; float: right; }
 .agree.good { color: var(--green); } .agree.bad { color: var(--red); } .agree.meh { color: var(--amber); }
+
+/* onboarding tour */
+.tour { position: fixed; inset: 0; z-index: 50; }
+.tour-spot { position: fixed; border-radius: 8px; box-shadow: 0 0 0 9999px #0b1220b0; transition: all .3s ease; pointer-events: none; }
+.tour.center .tour-spot { box-shadow: 0 0 0 9999px #0b1220b0; width: 0; height: 0; left: 50%; top: 50%; }
+.tour-card { position: fixed; width: 340px; background: #fff; border-radius: 10px; padding: 18px; box-shadow: 0 12px 32px #0003; transition: top .3s, left .3s; }
+.tour.center .tour-card { left: 50% !important; top: 50% !important; transform: translate(-50%, -50%); }
+.tour-card small { font: 600 11px var(--mono); color: var(--teal); }
+.tour-card h3 { margin: 4px 0 6px; font-size: 17px; }
+.tour-card p { margin: 0 0 14px; color: #475467; font-size: 14px; line-height: 1.55; }
+.tour-card .actions { align-items: center; justify-content: flex-end; }
+.tour-card #tourSkip { margin: 0 auto 0 0; }
+.navfoot .linkbtn { color: #94a3b8; margin-top: 4px; text-align: left; }
+@media (max-width: 600px) {
+  .tour-card { left: 10px !important; right: 10px; bottom: 10px; top: auto !important; width: auto; }
+  .tour.center .tour-card { top: 50% !important; bottom: auto; transform: translateY(-50%); }
+}

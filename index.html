@@ -118,6 +118,7 @@
     <div><span class="dot" id="netDot"></span><span id="net">Online</span></div>
     <div class="mono" id="modelTag">Model loading…</div>
     <div>Images stay on this device</div>
+    <button class="linkbtn tourAgain">Show the tour again</button>
   </div>
 </aside>
 
@@ -292,6 +293,7 @@
     <button type="button" class="linkbtn" id="pinForgot">Forgot PIN?</button>
   </form>
 </dialog>
+<div id="tour" class="tour" hidden><div id="tourSpot" class="tour-spot"></div><div id="tourCard" class="tour-card" role="dialog" aria-labelledby="tourTitle"><small id="tourStep"></small><h3 id="tourTitle"></h3><p id="tourText"></p><div class="actions"><button class="linkbtn" id="tourSkip">Skip tour</button><button class="btn" id="tourBack">Back</button><button class="btn primary" id="tourNext">Next</button></div></div></div>
 <div id="printout" class="printout"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
