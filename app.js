@@ -40,7 +40,11 @@ document.querySelectorAll('.enter').forEach((b) => b.onclick = () => {
   localStorage.setItem('hs-entered', '1');
   if (location.hash === '#analyse') route(); else location.hash = 'analyse';
 });
-document.querySelector('a[href="#home-how"]').onclick = (e) => { e.preventDefault(); $('home-how').scrollIntoView({ behavior: 'smooth' }); };
+document.querySelectorAll('.home a[href^="#h-"]').forEach((a) => a.onclick = (e) => {
+  e.preventDefault(); $(a.hash.slice(1)).scrollIntoView({ behavior: 'smooth' });
+});
+// one line of the home page's accuracy list: big number, what it is, what it means
+const stat = (v, k, d) => `<div class="h-stat"><b>${v}</b><span>${k}</span><small>${d}</small></div>`;
 
 function setNet() {
   $('net').textContent = navigator.onLine ? 'Online' : 'Offline, still working';
@@ -501,26 +505,27 @@ $('print').onclick = () => {
 
 // ---------- performance page ----------
 function showMetrics(m) {
-  $('perfSrc').textContent = `${m.model} · ${m.test_images} held-out test images · ${m.dataset}`;
-  $('homeStats').innerHTML =
-    kpi('Malaria slides flagged', `${Math.round((100 * m.slides_caught) / m.slides_infected)}%`, `${m.slides_caught} of ${m.slides_infected} infected test slides called POSITIVE.`) +
-    kpi('Flags correct', `${m.infected_precision}%`, 'Of cells marked infected, this many really were.') +
-    kpi('Red cells found', `${m.ap50.rbc}%`, 'How well it finds and outlines red cells (AP50).') +
-    kpi('Speed', '~1 s', 'Per photo, on an ordinary laptop, offline.');
+  $('perfSrc').textContent = `${m.model} object detector · ${m.test_images} held-out test images from ${m.dataset}. ` +
+    `Malaria-free slides are rare in this dataset: ${m.clean_false_alarms} of ${m.slides_clean} were wrongly flagged, too few to judge.`;
+  $('homeStats').insertAdjacentHTML('afterbegin',
+    stat(`${Math.round((100 * m.slides_caught) / m.slides_infected)}%`, 'of malaria slides caught', `${m.slides_caught} of ${m.slides_infected} infected test slides were called positive.`) +
+    stat(`${m.infected_precision}%`, 'of infected-cell marks correct', 'When it boxes a cell as infected, this is how often it is right.') +
+    stat(`${m.ap50.rbc}%`, 'red-cell detection', 'How well it finds and outlines red cells (AP50).'));
   $('metrics').innerHTML =
-    kpi('Infected slides flagged', `${m.slides_caught}/${m.slides_infected}`, `${Math.round((100 * m.slides_caught) / m.slides_infected)}% of malaria slides called POSITIVE.`) +
-    kpi('Precision', `${m.infected_precision}%`, 'Of cells marked infected, this many really were.') +
-    kpi('Recall', `${m.infected_recall}%`, 'Of all infected cells, this many were found.') +
-    kpi('Red-cell detection', `${m.ap50.rbc}%`, 'AP50: how well it finds and outlines red cells.') +
-    kpi('Clean-slide false alarms', `${m.clean_false_alarms}/${m.slides_clean}`, 'Very few clean slides exist in this dataset, so this is rough.');
+    stat(`${m.slides_caught}/${m.slides_infected}`, 'malaria slides caught', `${Math.round((100 * m.slides_caught) / m.slides_infected)}% of infected test slides were called positive.`) +
+    stat(`${m.infected_precision}%`, 'marks correct (precision)', 'Of cells boxed as infected, this many really were.') +
+    stat(`${m.infected_recall}%`, 'infected cells found (recall)', 'Of all infected cells, this many were boxed.') +
+    stat(`${m.ap50.rbc}%`, 'red-cell detection', 'AP50: how well it finds and outlines red cells.');
 }
 function showShapeMetrics(m) {
   const total = Object.values(m.per_class).reduce((a, x) => a + x.total, 0);
-  $('shapeSrc').textContent = `${m.model} · ${m.overall_accuracy}% of ${total} test cells named correctly · ${m.dataset}`;
-  $('shapeMetrics').innerHTML = Object.entries(m.per_class).sort((a, b) => b[1].accuracy - a[1].accuracy).map(([k, x]) =>
-    `<div class="row ${k}"><span>${SHAPE_INFO[k][0]}</span><i style="width:${x.accuracy}%"></i><span class="mono">${x.accuracy}%</span>` +
-    `<span class="d">${x.correct} of ${x.total} test cells.${x.accuracy < 60 ? ' Weak: small cells are hard to tell apart by shape alone.' : ''}</span></div>`).join('');
-  $('homeStats').insertAdjacentHTML('beforeend', kpi('Cell shapes named', `${m.overall_accuracy}%`, `Anaemia module: ${total} test cells, 12 shapes.`));
+  $('shapeSrc').textContent = `${m.model} classifier · ${m.overall_accuracy}% of ${total} held-out test cells named correctly (${m.dataset}).`;
+  $('shapeMetrics').innerHTML = '<tr><th>Shape</th><th>Named correctly</th><th class="num">Test cells</th></tr>' +
+    Object.entries(m.per_class).sort((a, b) => b[1].accuracy - a[1].accuracy).map(([k, x]) =>
+      `<tr><td><b>${SHAPE_INFO[k][0]}</b><small>${SHAPE_INFO[k][1]}</small></td>` +
+      `<td><span class="track"><i class="${x.accuracy < 60 ? 'weak' : ''}" style="width:${x.accuracy}%"></i></span><span class="mono">${x.accuracy}%</span>${x.accuracy < 60 ? ' <span class="chip poss">weak</span>' : ''}</td>` +
+      `<td class="num mono">${x.correct} / ${x.total}</td></tr>`).join('');
+  $('homeStats').insertAdjacentHTML('beforeend', stat(`${m.overall_accuracy}%`, 'of cell shapes named correctly', `Anaemia test: ${total} test cells across 12 shapes.`));
 }
 
 // ---------- start ----------

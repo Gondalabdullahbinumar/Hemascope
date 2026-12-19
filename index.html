@@ -13,54 +13,96 @@
 </head>
 <body>
 <section id="home" class="home" hidden>
-  <header class="home-top">
-    <div class="logo"><img src="icon.svg" alt="" width="30" height="30"><div><b>HemaScope</b><small>Hematology AI</small></div></div>
-    <button class="btn primary enter">Enter HemaScope</button>
+  <header class="h-top">
+    <div class="logo"><img src="icon.svg" alt="" width="28" height="28"><div><b>HemaScope</b><small>Hematology AI</small></div></div>
+    <nav class="h-links"><a href="#h-tests">Tests</a><a href="#h-how">How it works</a><a href="#h-acc">Accuracy</a></nav>
+    <button class="btn primary enter">Open the app</button>
   </header>
-  <div class="home-hero">
-    <div>
-      <p class="eyebrow">AI blood-smear screening for every lab</p>
-      <h1>Every cell, <span class="grad">counted.</span></h1>
-      <p class="lead">HemaScope looks at a photo of a blood smear and, in about a second, marks every malaria-infected red cell, counts them and writes a report in English or Urdu. It runs entirely on the lab's own device: no internet needed, and no patient image ever leaves the building.</p>
-      <div class="home-cta"><button class="btn primary big enter">Enter HemaScope</button><a class="btn dark big" href="#home-how">How it works</a></div>
-      <p class="fine">Screening aid for trained lab staff. Not a diagnosis.</p>
+
+  <div class="h-hero">
+    <div class="h-copy">
+      <h1>Every cell, counted.</h1>
+      <p class="lead">Photograph a blood smear through the microscope. HemaScope finds malaria-infected cells and abnormal red-cell shapes in about a second, then writes the report in English or Urdu.</p>
+      <p class="lead">It runs on the lab's own computer or phone. No internet after the first visit, and no patient image is ever uploaded.</p>
+      <div class="h-cta"><button class="btn primary big enter">Open the app</button><a class="h-more" href="#h-how">How it works ↓</a></div>
     </div>
-    <div class="scope" aria-hidden="true">
-      <div class="cell c1"></div><div class="cell c2"></div><div class="cell c3 inf"></div>
-      <div class="cell c4"></div><div class="cell c5"></div><div class="cell c6 inf"></div><div class="scan"></div>
-    </div>
-  </div>
-  <div class="home-body">
-    <div class="home-sec">
-      <h2>The problem</h2>
-      <p>Malaria and anaemia are confirmed by a trained person counting cells under a microscope, one slide at a time. It is slow and tiring, and rural labs often have no specialist and weak internet. Pakistan reports hundreds of thousands of malaria cases a year, and thalassaemia is one of its most common inherited blood disorders.</p>
-    </div>
-    <div class="home-sec" id="home-how">
-      <h2>How it works</h2>
-      <ol class="how">
-        <li><b>1 · Photo</b><span>Photograph the stained smear through the microscope, or upload images.</span></li>
-        <li><b>2 · Detect</b><span>A YOLO object-detection AI finds every red cell, white cell and infected cell.</span></li>
-        <li><b>3 · Count</b><span>It computes parasitemia, the % of red cells infected, across all photos of the slide.</span></li>
-        <li><b>4 · Report</b><span>A clear verdict, the marked image and a report in English or Urdu, saved as PDF.</span></li>
-      </ol>
-    </div>
-    <div class="home-sec">
-      <h2>Built for real labs</h2>
-      <div class="feat">
-        <div><b>Works offline</b><span>After the first visit, it runs with no internet at all.</span></div>
-        <div><b>Private by design</b><span>Images are analysed on the device and never uploaded.</span></div>
-        <div><b>About 1 second per field</b><span>Combine several fields of a slide into one result.</span></div>
-        <div><b>Shows its work</b><span>Every infected cell is boxed; uncertain ones are flagged for a human to check.</span></div>
-        <div><b>English and Urdu</b><span>Reports staff and patients can read.</span></div>
-        <div><b>Patient worklist</b><span>Track a patient's parasitemia over repeat tests.</span></div>
+    <figure class="h-fig">
+      <div class="h-slide">
+        <img src="model/samples/slide5.jpg" alt="Thin blood smear with malaria-infected red cells boxed by HemaScope" width="1944" height="1383">
+        <i style="left:17.4%;top:66%;width:11.7%;height:8.8%"></i>
+        <i style="left:81.7%;top:.6%;width:8.9%;height:12.1%"></i>
+        <i class="u" style="left:78%;top:21.4%;width:9.8%;height:10.1%"></i>
+        <i class="u" style="left:45.6%;top:17.2%;width:11.2%;height:10.4%"></i>
+        <i class="u" style="left:58.1%;top:66.8%;width:7.2%;height:11.6%"></i>
       </div>
-    </div>
-    <div class="home-sec">
-      <h2>Honest about accuracy <small>held-out test images</small></h2>
-      <div id="homeStats" class="kpis"></div>
-    </div>
-    <div class="home-end"><button class="btn primary big enter">Enter HemaScope</button></div>
+      <div class="h-result">
+        <span class="chip pos">POSITIVE</span>
+        <dl><div><dt>Parasitemia</dt><dd>8.62%</dd></div><div><dt>Infected</dt><dd>5 of 58</dd></div><div><dt>Time</dt><dd>1.7 s</dd></div></dl>
+      </div>
+      <figcaption>Real output on test slide REF-5. Solid box: infected cell. Dashed: uncertain, flagged for a person to check.</figcaption>
+    </figure>
   </div>
+
+  <main class="h-body">
+    <section class="h-sec split">
+      <h2>The problem</h2>
+      <div>
+        <p>Malaria and anaemia are still confirmed by a trained person counting cells under a microscope, one slide at a time. It is slow, tiring work, and many rural labs have no specialist and unreliable internet.</p>
+        <p>Pakistan reports hundreds of thousands of malaria cases a year, and thalassaemia is one of its most common inherited blood disorders. Both start with the same thing: a stained blood smear.</p>
+      </div>
+    </section>
+
+    <section class="h-sec" id="h-tests">
+      <h2>Two tests from one photo</h2>
+      <div class="tests">
+        <article>
+          <img src="model/samples/slide3.jpg" alt="" loading="lazy">
+          <h3>Malaria</h3>
+          <p>Finds red cells infected by the <i>P. vivax</i> parasite at any life stage and works out parasitemia: the share of red cells infected.</p>
+          <p class="out">Result: positive, possible or negative.</p>
+        </article>
+        <article>
+          <img src="model/shapes_samples/shape2.jpg" alt="" loading="lazy">
+          <h3>Anaemia &amp; thalassaemia <span class="beta">beta</span></h3>
+          <p>Names the shape of every red cell, such as target cells, pale cells or spherocytes, and flags patterns linked to thalassaemia and iron deficiency.</p>
+          <p class="out">Result: shape breakdown and flags.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="h-sec" id="h-how">
+      <h2>How it works</h2>
+      <ol class="h-steps">
+        <li><b>Photograph</b>Take a photo of the stained smear through the microscope, or upload one. Several photos of one slide make one result.</li>
+        <li><b>Detect</b>An object-detection AI (YOLO) finds every red cell, white cell and infected cell.</li>
+        <li><b>Check shapes</b>A second AI looks at each red cell on its own and names its shape.</li>
+        <li><b>Report</b>A verdict, the marked-up image and a plain report, saved as PDF or to the patient worklist.</li>
+      </ol>
+    </section>
+
+    <section class="h-sec split">
+      <h2>Made for small labs</h2>
+      <dl class="h-facts">
+        <div><dt>Works offline</dt><dd>After the first visit it needs no internet at all.</dd></div>
+        <div><dt>Private</dt><dd>Images are analysed on the device and never leave it.</dd></div>
+        <div><dt>Shows its work</dt><dd>Every finding is boxed on the photo. Click any box for a close-up.</dd></div>
+        <div><dt>Honest when unsure</dt><dd>Low-confidence cells are marked for a person to check.</dd></div>
+        <div><dt>English and اردو</dt><dd>Reports that staff and patients can read.</dd></div>
+        <div><dt>Follows patients</dt><dd>The worklist shows if parasitemia is rising or falling between tests.</dd></div>
+      </dl>
+    </section>
+
+    <section class="h-sec" id="h-acc">
+      <h2>How accurate is it?</h2>
+      <p class="h-note">Measured on test images the AI never saw while learning. Every result still needs confirming by a trained person.</p>
+      <div id="homeStats" class="h-stats"></div>
+    </section>
+  </main>
+
+  <footer class="h-foot">
+    <p>Screening aid for trained lab staff. Not a diagnosis.</p>
+    <button class="btn primary big enter">Open the app</button>
+  </footer>
 </section>
 
 <aside class="nav">
@@ -185,17 +227,26 @@
 
   <!-- PERFORMANCE -->
   <section id="page-performance" class="page" hidden>
-    <div class="panel"><h2>How accurate is it? <small id="perfSrc"></small></h2><div id="metrics" class="kpis"></div></div>
-    <div class="panel"><h2>Anaemia &amp; thalassaemia module <small id="shapeSrc"></small></h2><p class="hint">A second AI looks at each red cell on its own and names its shape. Accuracy per shape on held-out test cells:</p><div id="shapeMetrics" class="shapes"></div></div>
+    <div class="panel">
+      <h2>Malaria test</h2>
+      <p class="hint" id="perfSrc"></p>
+      <div id="metrics" class="h-stats"></div>
+    </div>
+    <div class="panel">
+      <h2>Anaemia &amp; thalassaemia test <span class="beta">beta</span></h2>
+      <p class="hint" id="shapeSrc"></p>
+      <div class="tblwrap"><table class="tbl p-shapes" id="shapeMetrics"></table></div>
+    </div>
     <div class="panel">
       <h2>What the numbers mean</h2>
-      <ul class="plain">
-        <li><b>Infected slides flagged</b>: of the test slides that really had malaria, how many the app called POSITIVE. For screening, this matters most.</li>
-        <li><b>Precision</b>: of the cells the app marks as infected, how many really are.</li>
-        <li><b>Recall</b>: of all infected cells, how many the app finds. It misses some, which is why every result says "confirm by microscopy".</li>
-        <li><b>Clean slides</b>: only a handful of malaria-free slides exist in this dataset, so the false-alarm figure is rough.</li>
-        <li>All numbers come from held-out test images the AI never saw during training.</li>
-      </ul>
+      <dl class="h-facts">
+        <div><dt>Slides caught</dt><dd>Of the test slides that really had malaria, how many the app called positive. For screening, this matters most.</dd></div>
+        <div><dt>Marks correct (precision)</dt><dd>Of the cells the app boxes as infected, how many really are.</dd></div>
+        <div><dt>Cells found (recall)</dt><dd>Of all infected cells, how many the app finds. It misses some, so every result says "confirm by microscopy".</dd></div>
+        <div><dt>Shapes named correctly</dt><dd>Of single red cells cut from test photos, how many got the same shape name as the expert gave.</dd></div>
+        <div><dt>Held-out data</dt><dd>Every number comes from test images the AI never saw while learning.</dd></div>
+        <div><dt>Known gaps</dt><dd>Few malaria-free slides exist in the dataset, and small cells (microcytes) are hard to name by shape alone.</dd></div>
+      </dl>
     </div>
   </section>
 
