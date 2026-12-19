@@ -219,9 +219,25 @@
   <!-- WORKLIST -->
   <section id="page-worklist" class="page" hidden>
     <div class="panel">
-      <h2>Saved analyses <small>kept in this browser only; nothing is uploaded</small></h2>
+      <div class="viewhead">
+        <h2>Saved analyses <small>encrypted with your PIN · kept on this device only</small></h2>
+        <div class="actions" id="wlTools" hidden>
+          <button class="btn" id="exportBk" title="Download all saved records as an encrypted file">Download backup</button>
+          <label class="btn" title="Add records from a backup file">Restore backup<input id="importBk" type="file" accept=".hsbackup,application/json" hidden></label>
+          <button class="btn ghost" id="lockBtn">Lock</button>
+        </div>
+      </div>
       <p class="hint">Each saved result is one sample. For a patient tested more than once, the arrow shows whether parasitemia went up or down since the last test, a quick way to follow treatment.</p>
       <table class="tbl" id="wl"></table>
+    </div>
+    <div class="panel">
+      <h2>How your records are protected</h2>
+      <dl class="h-facts">
+        <div><dt>PIN lock</dt><dd>Saved records can only be opened with your PIN. The app locks itself after 10 minutes without use.</dd></div>
+        <div><dt>Encrypted on the device</dt><dd>Records are scrambled with AES-256 using a key made from your PIN. Without the PIN they are unreadable, even to someone who copies the browser's files.</dd></div>
+        <div><dt>Backup file</dt><dd>"Download backup" saves an encrypted file you can keep on a USB stick or another computer. Restoring it needs the PIN it was made with.</dd></div>
+        <div><dt>Nothing uploaded</dt><dd>There is no account and no server. Only the numbers are saved, never the photos.</dd></div>
+      </dl>
     </div>
   </section>
 
@@ -265,6 +281,17 @@
 </div>
 
 <dialog id="zoom"><canvas id="zoomCanvas" width="320" height="320"></canvas><p id="zoomText"></p><button class="btn" onclick="this.closest('dialog').close()">Close</button></dialog>
+<dialog id="pinDlg" class="pin">
+  <form method="dialog" id="pinForm">
+    <h3 id="pinTitle"></h3>
+    <p id="pinText" class="hint"></p>
+    <input id="pin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" aria-label="PIN">
+    <input id="pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" aria-label="Repeat PIN" placeholder="Repeat PIN">
+    <p id="pinErr" class="err" role="alert"></p>
+    <div class="actions"><button type="button" class="btn ghost" id="pinCancel">Cancel</button><button class="btn primary" id="pinOk">OK</button></div>
+    <button type="button" class="linkbtn" id="pinForgot">Forgot PIN?</button>
+  </form>
+</dialog>
 <div id="printout" class="printout"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>

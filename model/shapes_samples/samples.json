@@ -1,50 +1,70 @@
 [
- {
-  "file": "shape1.jpg",
-  "expert": {
-   "spherocyte": 95,
-   "burr": 4,
-   "microcyte": 1,
-   "normal": 9
-  }
- },
- {
-  "file": "shape2.jpg",
-  "expert": {
-   "spherocyte": 5,
-   "schistocyte": 4,
-   "target": 76,
-   "hypochromia": 10,
-   "microcyte": 2,
-   "teardrop": 1
-  }
- },
- {
-  "file": "shape3.jpg",
-  "expert": {
-   "spherocyte": 7,
-   "normal": 2,
-   "target": 76,
-   "schistocyte": 5,
-   "microcyte": 3,
-   "hypochromia": 1
-  }
- },
- {
-  "file": "shape4.jpg",
-  "expert": {
-   "spherocyte": 14,
-   "target": 66,
-   "schistocyte": 1,
-   "hypochromia": 6,
-   "normal": 7,
-   "teardrop": 1
-  }
- },
- {
-  "file": "shape5.jpg",
-  "expert": {
-   "macrocyte": 3
-  }
- }
+    {
+        "file":  "shape1.jpg",
+        "expert":  {
+                       "spherocyte":  95,
+                       "burr":  4,
+                       "microcyte":  1,
+                       "normal":  9
+                   },
+        "ai":  {
+                   "verdict":  "abn",
+                   "top":  "spherocyte"
+               }
+    },
+    {
+        "file":  "shape2.jpg",
+        "expert":  {
+                       "spherocyte":  5,
+                       "schistocyte":  4,
+                       "target":  76,
+                       "hypochromia":  10,
+                       "microcyte":  2,
+                       "teardrop":  1
+                   },
+        "ai":  {
+                   "verdict":  "abn",
+                   "top":  "target"
+               }
+    },
+    {
+        "file":  "shape3.jpg",
+        "expert":  {
+                       "spherocyte":  7,
+                       "normal":  2,
+                       "target":  76,
+                       "schistocyte":  5,
+                       "microcyte":  3,
+                       "hypochromia":  1
+                   },
+        "ai":  {
+                   "verdict":  "abn",
+                   "top":  "target"
+               }
+    },
+    {
+        "file":  "shape4.jpg",
+        "expert":  {
+                       "spherocyte":  14,
+                       "target":  66,
+                       "schistocyte":  1,
+                       "hypochromia":  6,
+                       "normal":  7,
+                       "teardrop":  1
+                   },
+        "ai":  {
+                   "verdict":  "abn",
+                   "top":  "target"
+               }
+    },
+    {
+        "file":  "shape5.jpg",
+        "expert":  {
+                       "macrocyte":  3
+                   },
+        "ai":  {
+                   "verdict":  "abn",
+                   "top":  "normal"
+               }
+    }
 ]

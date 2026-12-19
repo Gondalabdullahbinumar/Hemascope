@@ -77,25 +77,35 @@ async function loadExtras() {
   } catch {}
   try {
     const samples = await (await fetch('model/samples/samples.json')).json();
-    $('gallery').innerHTML = '<div class="gal-h">Malaria slides</div>';
-    samples.forEach((s, i) => addRef(`model/samples/${s.file}`, `REF-${i + 1}`,
-      `expert: ${s.expert.infected ? `${s.expert.infected} infected` : 'no parasites'}`, s.expert, 'malaria'));
+    // Each slide shows the expert's answer next to the AI's real answer (recorded in samples.json),
+    // including the ones the AI gets wrong.
+    const mal = samples.map((s) => {
+      const e = s.expert.infected, a = s.ai || {};
+      const [ok, word] = e ? { pos: ['good', 'caught'], poss: ['meh', 'only "possible"'], neg: ['bad', 'missed'] }[a.verdict] || ['', '']
+        : { neg: ['good', 'clear'], poss: ['meh', '"possible"'], pos: ['bad', 'false alarm'] }[a.verdict] || ['', ''];
+      return { s, ok, line: `Expert ${e || 'none'} · AI ${a.infected ?? '?'}`, word };
+    });
+    $('gallery').innerHTML = `<div class="gal-h">Malaria slides <span>AI agrees on ${mal.filter((m) => m.ok === 'good').length} of ${mal.length}; misses shown on purpose</span></div>`;
+    mal.forEach((m, i) => addRef(`model/samples/${m.s.file}`, `REF-${i + 1}`, m.line, m.ok, m.word, m.s.expert, 'malaria'));
   } catch { $('gallery').innerHTML = '<p class="hint">Reference slides appear once the model is installed.</p>'; }
   try {
     shapeMetrics = await (await fetch('model/shapes_metrics.json')).json();
     const shapeSamples = await (await fetch('model/shapes_samples/samples.json')).json();
-    $('gallery').insertAdjacentHTML('beforeend', '<div class="gal-h">Anaemia &amp; thalassaemia slides</div>');
-    shapeSamples.forEach((s, i) => {
-      const top = Object.entries(s.expert).sort((a, b) => b[1] - a[1])[0];
-      addRef(`model/shapes_samples/${s.file}`, `RBC-${i + 1}`, `expert: mostly ${SHAPE_INFO[top[0]][0].toLowerCase()}`, s.expert, 'anaemia');
+    const shp = shapeSamples.map((s) => {
+      const top = Object.entries(s.expert).sort((a, b) => b[1] - a[1])[0][0], ai = s.ai ? s.ai.top : '';
+      const name = (k) => (SHAPE_INFO[k] ? SHAPE_INFO[k][0].toLowerCase() : '?');
+      return { s, ok: top === ai ? 'good' : 'bad', line: `Expert: ${name(top)} · AI: ${name(ai)}`, word: top === ai ? 'agrees' : 'differs' };
     });
+    $('gallery').insertAdjacentHTML('beforeend', `<div class="gal-h">Anaemia &amp; thalassaemia slides <span>main shape matches on ${shp.filter((m) => m.ok === 'good').length} of ${shp.length}</span></div>`);
+    shp.forEach((m, i) => addRef(`model/shapes_samples/${m.s.file}`, `RBC-${i + 1}`, m.line, m.ok, m.word, m.s.expert, 'anaemia'));
     showShapeMetrics(shapeMetrics);
   } catch {}
 }
-function addRef(src, name, label, exp, panel) {
+function addRef(src, name, label, ok, word, exp, panel) {
   const b = document.createElement('button');
   b.className = 'slide';
-  b.innerHTML = `<img src="${src}" alt="Reference slide ${name}" loading="lazy"><span>${name} · ${label}</span>`;
+  b.innerHTML = `<img src="${src}" alt="Reference slide ${name}" loading="lazy">` +
+    `<span><b>${name}</b> <em class="agree ${ok}">${ok === 'good' ? '✓' : ok === 'bad' ? '✗' : '~'} ${word}</em><br>${label}</span>`;
   b.onclick = async () => { $('panel').value = panel; run([{ img: await loadImage(src), name }], exp); };
   $('gallery').appendChild(b);
 }
@@ -454,36 +464,161 @@ $('new').onclick = () => {
   scrollTo({ top: 0, behavior: 'smooth' });
 };
 
-// ---------- worklist ----------
-const getHistory = () => JSON.parse(localStorage.getItem('hs-history') || '[]');
-function saveHistory(list) { localStorage.setItem('hs-history', JSON.stringify(list)); $('wlCount').textContent = list.length; }
-$('save').onclick = () => {
-  const list = getHistory();
-  list.unshift({ id: $('sampleId').value, patient: $('patient').value.trim() || '—', date: new Date().toISOString(),
+// ---------- worklist: PIN-locked, encrypted on the device ----------
+// Records are encrypted with AES-256-GCM. The key is made from the PIN with PBKDF2 (250,000 rounds,
+// random salt), so the PIN itself is never stored. A wrong PIN simply fails to decrypt.
+const VAULT = 'hs-vault', ROUNDS = 250000, IDLE_MS = 10 * 60 * 1000;
+let vaultKey = null, vaultSalt = null, records = null, idleTimer = 0, fails = 0, waitUntil = 0;
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+async function deriveKey(pin, salt) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ROUNDS, hash: 'SHA-256' }, base,
+    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function seal(key, salt, list) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(list)));
+  return { app: 'HemaScope', v: 1, rounds: ROUNDS, salt: b64(salt), iv: b64(iv), data: b64(data), count: list.length };
+}
+async function unseal(box, pin) {
+  const key = await deriveKey(pin, unb64(box.salt));
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.data));
+  return { key, list: JSON.parse(dec.decode(plain)) };   // throws if the PIN is wrong
+}
+const vaultBox = () => JSON.parse(localStorage.getItem(VAULT) || 'null');
+async function persist() {
+  localStorage.setItem(VAULT, JSON.stringify(await seal(vaultKey, vaultSalt, records)));
+  $('wlCount').textContent = records.length;
+}
+function lock() {
+  vaultKey = records = null; clearTimeout(idleTimer);
+  if (location.hash === '#worklist') renderWorklist();
+}
+function touch() { if (vaultKey) { clearTimeout(idleTimer); idleTimer = setTimeout(lock, IDLE_MS); } }
+['pointerdown', 'keydown'].forEach((t) => addEventListener(t, touch, { passive: true }));
+
+// The PIN dialog. kind: 'set' (new PIN, typed twice), 'unlock', or 'file' (PIN of a backup file).
+function askPin(kind, check) {
+  const d = $('pinDlg');
+  const txt = {
+    set: ['Set a PIN', 'Choose a 4 to 8 digit PIN. It protects patient records on this device. There is no way to recover it, so write it down somewhere safe.'],
+    unlock: ['Enter your PIN', 'Saved records are locked.'],
+    file: ['PIN for this backup', 'Enter the PIN that was in use when this backup was made.'],
+  }[kind];
+  $('pinTitle').textContent = txt[0]; $('pinText').textContent = txt[1];
+  $('pin1').value = $('pin2').value = ''; $('pin1').placeholder = kind === 'set' ? 'New PIN' : 'PIN';
+  $('pin2').hidden = kind !== 'set'; $('pinForgot').hidden = kind !== 'unlock'; $('pinErr').textContent = '';
+  return new Promise((done) => {
+    const finish = (v) => { d.close(); $('pinForm').onsubmit = $('pinCancel').onclick = $('pinForgot').onclick = null; done(v); };
+    $('pinCancel').onclick = () => finish(null);
+    $('pinForgot').onclick = () => {
+      if (confirm('Reset the PIN? This permanently erases all saved records on this device (backups you downloaded are not affected).')) {
+        localStorage.removeItem(VAULT); $('wlCount').textContent = 0; finish(null); ensureUnlocked();
+      }
+    };
+    $('pinForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const p = $('pin1').value;
+      if (Date.now() < waitUntil) { $('pinErr').textContent = `Too many tries. Wait ${Math.ceil((waitUntil - Date.now()) / 1000)} s.`; return; }
+      if (!/^\d{4,8}$/.test(p)) { $('pinErr').textContent = 'Use 4 to 8 digits.'; return; }
+      if (kind === 'set' && p !== $('pin2').value) { $('pinErr').textContent = 'The two PINs do not match.'; return; }
+      $('pinOk').disabled = true; $('pinErr').textContent = 'Checking…';
+      try { const r = await check(p); fails = 0; finish(r); }
+      catch {
+        fails++; if (fails >= 5) { waitUntil = Date.now() + 30000; fails = 0; }
+        $('pinErr').textContent = 'Wrong PIN.'; $('pin1').value = ''; $('pin1').focus();
+      } finally { $('pinOk').disabled = false; }
+    };
+    d.showModal(); $('pin1').focus();
+  });
+}
+
+// Makes sure records are open: sets a PIN the first time, otherwise asks for it.
+async function ensureUnlocked() {
+  if (vaultKey) { touch(); return true; }
+  const box = vaultBox();
+  const ok = await askPin(box ? 'unlock' : 'set', async (pin) => {
+    if (box) { const r = await unseal(box, pin); vaultSalt = unb64(box.salt); vaultKey = r.key; records = r.list; }
+    else {
+      vaultSalt = crypto.getRandomValues(new Uint8Array(16)); vaultKey = await deriveKey(pin, vaultSalt);
+      records = JSON.parse(localStorage.getItem('hs-history') || '[]');   // move any older, unencrypted records in
+      await persist(); localStorage.removeItem('hs-history');
+    }
+    return true;
+  });
+  if (ok) touch();
+  if (location.hash === '#worklist') renderWorklist();
+  return !!ok;
+}
+
+$('save').onclick = async () => {
+  if (!(await ensureUnlocked())) return;
+  records.unshift({ id: $('sampleId').value, patient: $('patient').value.trim() || '—', date: new Date().toISOString(),
     fields: slide.fields, red: slide.red, infected: slide.infected, parasitemia: slide.parasitemia, verdict: slide.verdict, mode,
     shape: slide.shapes ? slide.shapes.verdict : null, abnPct: slide.shapes ? slide.shapes.abnPct : 0 });
-  saveHistory(list);
+  await persist();
   $('save').textContent = 'Saved ✓'; setTimeout(() => $('save').textContent = 'Save to worklist', 1500);
   newSampleId();
 };
+$('lockBtn').onclick = lock;
+
 function renderWorklist() {
-  const list = getHistory();
+  $('wlTools').hidden = !vaultKey;
+  if (!vaultKey) {
+    const box = vaultBox();
+    $('wl').innerHTML = box
+      ? `<tr><td class="locked">🔒 ${box.count} saved record${box.count === 1 ? ' is' : 's are'} locked. <button class="btn primary" id="unlockBtn">Unlock with PIN</button></td></tr>`
+      : '<tr><td class="hint">No saved analyses yet. Run an analysis and press "Save to worklist". You will be asked to set a PIN the first time.</td></tr>';
+    if (box) $('unlockBtn').onclick = ensureUnlocked;
+    return;
+  }
+  const list = records;
   if (!list.length) { $('wl').innerHTML = '<tr><td class="hint">No saved analyses yet. Run an analysis and press "Save to worklist".</td></tr>'; return; }
   $('wl').innerHTML = '<tr><th>Date</th><th>Sample</th><th>Patient</th><th>Result</th><th>Parasitemia</th><th>Trend</th><th></th></tr>' +
     list.map((r, i) => {
       const mal = r.mode !== 'anaemia';
       const prev = mal && list.slice(i + 1).find((p) => p.patient === r.patient && r.patient !== '—' && p.mode !== 'anaemia');
       const trend = !prev ? '' : r.parasitemia > prev.parasitemia ? '↑ rising' : r.parasitemia < prev.parasitemia ? '↓ falling' : '→ same';
-      const chips = (mal ? `<span class="chip ${r.verdict}">Malaria ${TEXT.en[r.verdict][0]}</span> ` : '') +
-        (r.shape ? `<span class="chip ${r.shape === 'norm' ? 'norm' : 'abn'}">Shapes ${SHAPE_TEXT.en[r.shape][0]}</span>` : '');
-      return `<tr><td class="mono">${r.date.slice(0, 16).replace('T', ' ')}</td><td class="mono">${r.id}</td><td>${r.patient}</td>` +
-        `<td>${chips}</td><td class="mono">${mal ? `${r.parasitemia.toFixed(2)}% <span class="hint">(${r.infected}/${r.red})</span>` : `— <span class="hint">(${r.abnPct.toFixed(0)}% abnormal shapes)</span>`}</td>` +
+      const chips = (mal && TEXT.en[r.verdict] ? `<span class="chip ${r.verdict}">Malaria ${TEXT.en[r.verdict][0]}</span> ` : '') +
+        (SHAPE_TEXT.en[r.shape] ? `<span class="chip ${r.shape === 'norm' ? 'norm' : 'abn'}">Shapes ${SHAPE_TEXT.en[r.shape][0]}</span>` : '');
+      return `<tr><td class="mono">${esc(String(r.date).slice(0, 16).replace('T', ' '))}</td><td class="mono">${esc(r.id)}</td><td>${esc(r.patient)}</td>` +
+        `<td>${chips}</td><td class="mono">${mal ? `${(+r.parasitemia).toFixed(2)}% <span class="hint">(${+r.infected}/${+r.red})</span>` : `— <span class="hint">(${(+r.abnPct).toFixed(0)}% abnormal shapes)</span>`}</td>` +
         `<td>${trend}</td><td><button class="btn ghost" data-del="${i}">Delete</button></td></tr>`;
     }).join('');
-  $('wl').querySelectorAll('[data-del]').forEach((b) => b.onclick = () => {
-    const l = getHistory(); l.splice(Number(b.dataset.del), 1); saveHistory(l); renderWorklist();
+  $('wl').querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
+    const r = records[Number(b.dataset.del)];
+    if (!confirm(`Delete sample ${r.id}? This cannot be undone.`)) return;
+    records.splice(Number(b.dataset.del), 1); await persist(); renderWorklist();
   });
 }
+
+// ---------- backup ----------
+$('exportBk').onclick = async () => {
+  if (!(await ensureUnlocked())) return;
+  const box = await seal(vaultKey, vaultSalt, records);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(box)], { type: 'application/json' }));
+  a.download = `hemascope-backup-${new Date().toISOString().slice(0, 10)}.hsbackup`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('importBk').onchange = async (e) => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file || !(await ensureUnlocked())) return;
+  let box;
+  try { box = JSON.parse(await file.text()); if (box.app !== 'HemaScope') throw 0; }
+  catch { alert('This is not a HemaScope backup file.'); return; }
+  const list = await askPin('file', async (pin) => (await unseal(box, pin)).list);
+  if (!list) return;
+  const have = new Set(records.map((r) => `${r.id}|${r.date}`));
+  const add = list.filter((r) => r && r.id && r.date && !have.has(`${r.id}|${r.date}`));
+  records = [...records, ...add].sort((a, b) => (a.date < b.date ? 1 : -1));
+  await persist(); renderWorklist();
+  alert(`Restored ${add.length} record${add.length === 1 ? '' : 's'}${list.length > add.length ? ` (${list.length - add.length} already here)` : ''}.`);
+};
 
 // ---------- PDF (print) ----------
 $('print').onclick = () => {
@@ -530,6 +665,6 @@ function showShapeMetrics(m) {
 
 // ---------- start ----------
 $('today').textContent = new Date().toDateString();
-$('wlCount').textContent = getHistory().length;
+$('wlCount').textContent = vaultBox() ? vaultBox().count : JSON.parse(localStorage.getItem('hs-history') || '[]').length;
 setNet(); route(); newSampleId();
 loadExtras().then(loadModel);

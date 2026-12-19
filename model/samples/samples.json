@@ -1,50 +1,74 @@
 [
- {
-  "file": "slide1.jpg",
-  "expert": {
-   "rbc": 61,
-   "wbc": 0,
-   "infected": 0
-  }
- },
- {
-  "file": "slide2.jpg",
-  "expert": {
-   "rbc": 22,
-   "wbc": 0,
-   "infected": 2
-  }
- },
- {
-  "file": "slide3.jpg",
-  "expert": {
-   "rbc": 32,
-   "wbc": 0,
-   "infected": 2
-  }
- },
- {
-  "file": "slide4.jpg",
-  "expert": {
-   "rbc": 57,
-   "wbc": 0,
-   "infected": 3
-  }
- },
- {
-  "file": "slide5.jpg",
-  "expert": {
-   "rbc": 58,
-   "wbc": 0,
-   "infected": 6
-  }
- },
- {
-  "file": "slide6.jpg",
-  "expert": {
-   "rbc": 43,
-   "wbc": 0,
-   "infected": 8
-  }
- }
+    {
+        "file":  "slide1.jpg",
+        "expert":  {
+                       "rbc":  61,
+                       "wbc":  0,
+                       "infected":  0
+                   },
+        "ai":  {
+                   "verdict":  "pos",
+                   "infected":  2
+               }
+    },
+    {
+        "file":  "slide2.jpg",
+        "expert":  {
+                       "rbc":  22,
+                       "wbc":  0,
+                       "infected":  2
+                   },
+        "ai":  {
+                   "verdict":  "neg",
+                   "infected":  0
+               }
+    },
+    {
+        "file":  "slide3.jpg",
+        "expert":  {
+                       "rbc":  32,
+                       "wbc":  0,
+                       "infected":  2
+                   },
+        "ai":  {
+                   "verdict":  "pos",
+                   "infected":  2
+               }
+    },
+    {
+        "file":  "slide4.jpg",
+        "expert":  {
+                       "rbc":  57,
+                       "wbc":  0,
+                       "infected":  3
+                   },
+        "ai":  {
+                   "verdict":  "pos",
+                   "infected":  3
+               }
+    },
+    {
+        "file":  "slide5.jpg",
+        "expert":  {
+                       "rbc":  58,
+                       "wbc":  0,
+                       "infected":  6
+                   },
+        "ai":  {
+                   "verdict":  "pos",
+                   "infected":  5
+               }
+    },
+    {
+        "file":  "slide6.jpg",
+        "expert":  {
+                       "rbc":  43,
+                       "wbc":  0,
+                       "infected":  8
+                   },
+        "ai":  {
+                   "verdict":  "poss",
+                   "infected":  1
+               }
+    }
 ]
