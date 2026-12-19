@@ -285,3 +285,4 @@ dialog.pin .actions { justify-content: flex-end; margin-top: 8px; }
 }
 .tour-m { display: none; padding: 5px 10px; white-space: nowrap; flex-shrink: 0; }
 @media (max-width: 960px) { .tour-m { display: inline-flex; } .bar-r { display: flex; align-items: center; gap: 8px; } }
+.thorough { grid-column: 1 / -1; font-size: 13px; color: var(--ink); } .thorough .hint { font-size: 12px; }

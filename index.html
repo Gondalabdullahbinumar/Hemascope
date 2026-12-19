@@ -150,6 +150,7 @@
           <label>Patient ID<input id="patient" placeholder="e.g. PT-1042" autocomplete="off"></label>
           <label>Sample ID<input id="sampleId" class="mono" readonly></label>
           <label>Test panel<select id="panel"><option value="malaria">Malaria screen (P. vivax)</option><option value="anaemia">Anaemia &amp; thalassaemia: red-cell shapes (beta)</option><option value="both">Both tests</option></select></label>
+          <label class="sw thorough" title="The AI looks at each photo 4 ways (normal, mirrored, upside down, both) and combines the answers. Catches a few more infected cells; about 4 times slower."><input id="thorough" type="checkbox"> Thorough check <span class="hint">4 views, slower, catches a little more</span></label>
         </div>
         <label id="drop" class="drop">
           <input id="file" type="file" accept="image/*" multiple hidden>

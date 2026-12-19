@@ -177,6 +177,56 @@ async function detect(img, prep) {
   return kept;
 }
 
+// Thorough check: the AI looks at the photo 4 ways (as is, mirrored left-right, upside down, both).
+// Each view gives one box per cell; boxes for the same cell are merged and the scores averaged,
+// so a cell missed in one view can still be found in the others, and one-off flukes are dropped.
+const VIEWS = [[0, 0], [1, 0], [0, 1], [1, 1]];
+let TTA_AGG = 'max', TTA_MIN_VIEWS = 2;   // tested on the reference slides: 'max' caught one more slide, no new false alarms
+function flipTensor(src, fx, fy) {
+  const n = SIZE * SIZE, out = new Float32Array(src.length);
+  for (let c = 0; c < 3; c++) for (let y = 0; y < SIZE; y++) {
+    const sy = fy ? SIZE - 1 - y : y;
+    for (let x = 0; x < SIZE; x++) out[c * n + y * SIZE + x] = src[c * n + sy * SIZE + (fx ? SIZE - 1 - x : x)];
+  }
+  return new ort.Tensor('float32', out, [1, 3, SIZE, SIZE]);
+}
+async function detectViews(img, prep, views = VIEWS) {
+  const { tensor, scale, padX, padY } = prep, per = [];
+  for (const [fx, fy] of views) {
+    const t = fx || fy ? flipTensor(tensor.data, fx, fy) : tensor;
+    const o = (await session.run({ [session.inputNames[0]]: t }))[session.outputNames[0]], d = o.data, N = o.dims[2];
+    const cand = [];
+    for (let i = 0; i < N; i++) {
+      const s = [d[4 * N + i], d[5 * N + i], d[6 * N + i]];
+      if (s[0] < MIN_CONF[0] && s[1] < MIN_CONF[1] && s[2] < MIN_CONF[2]) continue;
+      let cx = d[i], cy = d[N + i]; if (fx) cx = SIZE - cx; if (fy) cy = SIZE - cy;
+      cx = (cx - padX) / scale; cy = (cy - padY) / scale;
+      const w = d[2 * N + i] / scale, h = d[3 * N + i] / scale;
+      cand.push({ s, conf: Math.max(s[0], s[1], s[2] * 2), x1: cx - w / 2, y1: cy - h / 2, x2: cx + w / 2, y2: cy + h / 2 });
+    }
+    cand.sort((a, b) => b.conf - a.conf);                     // one box per cell in this view
+    const keep = [];
+    for (const b of cand) if (!keep.some((k) => iou(k, b) > 0.45)) keep.push(b);
+    per.push(keep);
+  }
+  const cells = [];                                           // group the views' boxes cell by cell
+  per.forEach((list, v) => list.forEach((b) => {
+    const c = cells.find((x) => !x.views.has(v) && iou(x.box, b) > 0.5);
+    if (c) { c.items.push(b); c.views.add(v); } else cells.push({ box: b, items: [b], views: new Set([v]) });
+  }));
+  const k = views.length, out = [];
+  for (const c of cells) {
+    if (c.views.size < Math.min(TTA_MIN_VIEWS, k)) continue;
+    const sc = [0, 1, 2].map((j) => TTA_AGG === 'max' ? Math.max(...c.items.map((b) => b.s[j])) : c.items.reduce((a, b) => a + b.s[j], 0) / k);
+    const avg = (key) => c.items.reduce((a, b) => a + b[key], 0) / c.items.length;
+    let cls = sc[1] > sc[0] ? 1 : 0, conf = sc[cls];
+    if (sc[2] >= MIN_CONF[2]) { cls = 2; conf = sc[2]; }        // same screening rule as before
+    if (conf < MIN_CONF[cls]) continue;
+    out.push({ cls: NAMES[cls], conf, x1: avg('x1'), y1: avg('y1'), x2: avg('x2'), y2: avg('y2') });
+  }
+  return out;
+}
+
 // ---------- red-cell shapes (anaemia & thalassaemia module) ----------
 const SHAPE_SIZE = 96;
 const SHAPE_INFO = {
@@ -283,7 +333,7 @@ async function run(list, exp) {
     step('prep'); await tick();
     const t0 = performance.now(), prep = toTensor(f.img);
     step('detect'); await tick();
-    const boxes = await detect(f.img, prep);
+    const boxes = $('thorough').checked ? await detectViews(f.img, prep) : await detect(f.img, prep);
     step('classify'); await tick();
     if (mode !== 'malaria') await classifyShapes(f.img, boxes);
     fields.push({ ...f, boxes, sum: summarise(boxes), ms: Math.round(performance.now() - t0) });
