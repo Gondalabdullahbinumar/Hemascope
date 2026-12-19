@@ -675,7 +675,7 @@ const TOURS = {
     { el: '#drop', title: '2. Add smear photos', text: 'Drop or pick photos taken through the microscope, or use the camera. Several photos of one slide give one combined result.' },
     { el: '#gallery', title: '3. No slide? Try a reference slide', text: 'These are real test images counted by experts. Each card shows whether the AI agreed with the expert, including the slides it gets wrong.' },
     { el: '.nav a[href="#worklist"]', title: '4. Save and follow patients', text: 'Results you save go to the Worklist, locked with a PIN and encrypted on this device. Nothing is uploaded.' },
-    { el: null, title: 'Ready', text: 'Try a reference slide now to see a full result.', done: 'Try slide REF-5', act: () => document.querySelectorAll('#gallery .slide')[4]?.click() },
+    { el: null, title: 'Ready', text: 'Try a reference slide now to see a full result.', done: 'Try slide REF-1', act: () => document.querySelector('#gallery .slide')?.click() },
   ],
   result: [
     { el: '#verdict', title: 'The verdict', text: 'Positive, possible or negative. "Possible" means the AI saw something weak: a person should look.' },

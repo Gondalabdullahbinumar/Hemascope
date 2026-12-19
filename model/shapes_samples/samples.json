@@ -1,5 +1,20 @@
 [
     {
+        "file":  "shape2.jpg",
+        "expert":  {
+                       "spherocyte":  5,
+                       "schistocyte":  4,
+                       "target":  76,
+                       "hypochromia":  10,
+                       "microcyte":  2,
+                       "teardrop":  1
+                   },
+        "ai":  {
+                   "verdict":  "abn",
+                   "top":  "target"
+               }
+    },
+    {
         "file":  "shape1.jpg",
         "expert":  {
                        "spherocyte":  95,
@@ -13,13 +28,23 @@
                }
     },
     {
-        "file":  "shape2.jpg",
+        "file":  "shape5.jpg",
         "expert":  {
-                       "spherocyte":  5,
-                       "schistocyte":  4,
-                       "target":  76,
-                       "hypochromia":  10,
-                       "microcyte":  2,
+                       "macrocyte":  3
+                   },
+        "ai":  {
+                   "verdict":  "abn",
+                   "top":  "normal"
+               }
+    },
+    {
+        "file":  "shape4.jpg",
+        "expert":  {
+                       "spherocyte":  14,
+                       "target":  66,
+                       "schistocyte":  1,
+                       "hypochromia":  6,
+                       "normal":  7,
                        "teardrop":  1
                    },
         "ai":  {
@@ -40,31 +65,6 @@
         "ai":  {
                    "verdict":  "abn",
                    "top":  "target"
-               }
-    },
-    {
-        "file":  "shape4.jpg",
-        "expert":  {
-                       "spherocyte":  14,
-                       "target":  66,
-                       "schistocyte":  1,
-                       "hypochromia":  6,
-                       "normal":  7,
-                       "teardrop":  1
-                   },
-        "ai":  {
-                   "verdict":  "abn",
-                   "top":  "target"
-               }
-    },
-    {
-        "file":  "shape5.jpg",
-        "expert":  {
-                       "macrocyte":  3
-                   },
-        "ai":  {
-                   "verdict":  "abn",
-                   "top":  "normal"
                }
     }
 ]

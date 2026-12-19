@@ -1,14 +1,38 @@
 [
     {
-        "file":  "slide1.jpg",
+        "file":  "slide5.jpg",
         "expert":  {
-                       "rbc":  61,
+                       "rbc":  58,
                        "wbc":  0,
-                       "infected":  0
+                       "infected":  6
                    },
         "ai":  {
                    "verdict":  "pos",
-                   "infected":  2
+                   "infected":  5
+               }
+    },
+    {
+        "file":  "slide4.jpg",
+        "expert":  {
+                       "rbc":  57,
+                       "wbc":  0,
+                       "infected":  3
+                   },
+        "ai":  {
+                   "verdict":  "pos",
+                   "infected":  3
+               }
+    },
+    {
+        "file":  "slide6.jpg",
+        "expert":  {
+                       "rbc":  43,
+                       "wbc":  0,
+                       "infected":  8
+                   },
+        "ai":  {
+                   "verdict":  "poss",
+                   "infected":  1
                }
     },
     {
@@ -33,42 +57,6 @@
         "ai":  {
                    "verdict":  "pos",
                    "infected":  2
-               }
-    },
-    {
-        "file":  "slide4.jpg",
-        "expert":  {
-                       "rbc":  57,
-                       "wbc":  0,
-                       "infected":  3
-                   },
-        "ai":  {
-                   "verdict":  "pos",
-                   "infected":  3
-               }
-    },
-    {
-        "file":  "slide5.jpg",
-        "expert":  {
-                       "rbc":  58,
-                       "wbc":  0,
-                       "infected":  6
-                   },
-        "ai":  {
-                   "verdict":  "pos",
-                   "infected":  5
-               }
-    },
-    {
-        "file":  "slide6.jpg",
-        "expert":  {
-                       "rbc":  43,
-                       "wbc":  0,
-                       "infected":  8
-                   },
-        "ai":  {
-                   "verdict":  "poss",
-                   "infected":  1
                }
     }
 ]
