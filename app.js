@@ -569,13 +569,14 @@ $('save').onclick = async () => {
 $('lockBtn').onclick = lock;
 
 function renderWorklist() {
-  $('wlTools').hidden = !vaultKey;
+  // Backup tools are always visible; each one asks for the PIN (or to set one) when needed.
+  const box = vaultBox();
+  $('wlTools').hidden = false; $('lockBtn').hidden = !vaultKey; $('exportBk').hidden = !box;
   if (!vaultKey) {
-    const box = vaultBox();
     $('wl').innerHTML = box
       ? `<tr><td class="locked">🔒 ${box.count} saved record${box.count === 1 ? ' is' : 's are'} locked. <button class="btn primary" id="unlockBtn">Unlock with PIN</button></td></tr>`
-      : '<tr><td class="hint">No saved analyses yet. Run an analysis and press "Save to worklist". You will be asked to set a PIN the first time.</td></tr>';
-    if (box) $('unlockBtn').onclick = ensureUnlocked;
+      : '<tr><td class="locked">No PIN yet. Set one now to protect saved results, or it will be asked the first time you save. <button class="btn primary" id="unlockBtn">Set a PIN</button></td></tr>';
+    $('unlockBtn').onclick = ensureUnlocked;
     return;
   }
   const list = records;
