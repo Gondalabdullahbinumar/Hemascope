@@ -286,3 +286,16 @@ dialog.pin .actions { justify-content: flex-end; margin-top: 8px; }
 .tour-m { display: none; padding: 5px 10px; white-space: nowrap; flex-shrink: 0; }
 @media (max-width: 960px) { .tour-m { display: inline-flex; } .bar-r { display: flex; align-items: center; gap: 8px; } }
 .thorough { grid-column: 1 / -1; font-size: 13px; color: var(--ink); } .thorough .hint { font-size: 12px; }
+
+/* batch + live microscope */
+#scopeBtn { margin-top: 8px; }
+.liveview { position: relative; background: #000; border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+.liveview video { width: 100%; max-height: 60vh; display: block; object-fit: contain; transition: opacity .15s; }
+.liveview video.flash { opacity: .3; }
+.liveview span { position: absolute; right: 8px; bottom: 8px; color: #fff; background: #0008; padding: 2px 6px; border-radius: 4px; font-size: 11px; }
+#camSel { max-width: 220px; }
+.shots { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.shot { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 0; cursor: pointer; overflow: hidden; width: 110px; }
+.shot img { width: 100%; height: 70px; object-fit: cover; display: block; }
+.shot span { font: 11px var(--mono); color: var(--muted); display: block; padding: 3px; }
+b.red { color: var(--red); }

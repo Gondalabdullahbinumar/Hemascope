@@ -110,6 +110,7 @@
   <nav>
     <a href="#home">Home</a>
     <a href="#analyse" class="on">New analysis</a>
+    <a href="#batch">Batch analysis</a>
     <a href="#worklist">Worklist <span id="wlCount" class="badge">0</span></a>
     <a href="#performance">Model performance</a>
     <a href="#about">About</a>
@@ -158,11 +159,24 @@
           <span>Giemsa-stained thin smear, 100× oil lens, full-size photo. Add several fields of one slide for a whole-slide result.</span>
         </label>
         <label class="btn ghost full">Take a photo with the camera<input id="cam" type="file" accept="image/*" capture="environment" hidden></label>
+        <button class="btn ghost full" id="scopeBtn" title="Use a camera fitted to the microscope (USB, or HDMI through a USB capture card)">Live microscope camera</button>
       </div>
       <div class="panel">
         <h2>Reference slides <small>real test images, counted by experts</small></h2>
         <div id="gallery" class="gallery"></div>
       </div>
+    </div>
+
+    <div id="scope" class="panel" hidden>
+      <div class="viewhead"><h2>Live microscope camera <small>focus, then capture each field</small></h2>
+        <div class="actions"><select id="camSel" aria-label="Camera"></select><button class="btn ghost" id="scopeStop">Close camera</button></div></div>
+      <p id="scopeMsg" class="hint"></p>
+      <div id="scopeLive" hidden>
+        <div class="liveview"><video id="live" autoplay playsinline muted></video><span class="mono" id="camRes"></span></div>
+        <div class="actions"><button class="btn primary" id="snap">Capture field</button><button class="btn" id="snapGo" disabled>Analyse 0 fields</button></div>
+        <div id="shots" class="shots"></div>
+      </div>
+      <p class="hint">Works with microscope cameras that connect by USB, or HDMI cameras through a USB capture card: the computer sees them as a webcam. Wi-Fi cameras that need their own app are not supported. Capture 3 to 5 fields of the same slide for one result.</p>
     </div>
 
     <div id="progress" class="panel steps" hidden>
@@ -215,6 +229,28 @@
           </div>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- BATCH -->
+  <section id="page-batch" class="page" hidden>
+    <div class="panel">
+      <h2>Batch analysis <small>many samples in one go</small></h2>
+      <p class="hint">For screening many patients: each photo is treated as a <b>separate sample</b>, named after its file (for example <span class="mono">PT-1042.jpg</span>). Results appear in the table as each one finishes; click a row for the full result.</p>
+      <div class="form">
+        <label>Test panel<select id="bPanel"><option value="malaria">Malaria screen (P. vivax)</option><option value="anaemia">Anaemia &amp; thalassaemia (beta)</option><option value="both">Both tests</option></select></label>
+        <label class="sw thorough"><input id="bThorough" type="checkbox"> Thorough check <span class="hint">4 views, about 4 times slower</span></label>
+      </div>
+      <label id="bDrop" class="drop">
+        <input id="bFile" type="file" accept="image/*" multiple hidden>
+        <b>Drop many smear photos here, or click to choose</b>
+        <span>Select a whole folder's photos at once. Nothing is uploaded; everything runs on this device.</span>
+      </label>
+    </div>
+    <div class="panel">
+      <div class="viewhead"><h2>Results <small id="bSummary"></small></h2>
+        <div class="actions" id="bTools" hidden><button class="btn primary" id="bSave">Save all to worklist</button><button class="btn" id="bCsv" title="Spreadsheet file. Not encrypted: store it safely.">Download CSV</button></div></div>
+      <div class="tblwrap"><table class="tbl" id="bTable"><tr><td class="hint">No batch yet.</td></tr></table></div>
     </div>
   </section>
 

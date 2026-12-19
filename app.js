@@ -23,7 +23,7 @@ ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/di
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // ---------- shell: pages, network, ids ----------
-const PAGES = { analyse: 'New analysis', worklist: 'Worklist', performance: 'Model performance', about: 'About' };
+const PAGES = { analyse: 'New analysis', batch: 'Batch analysis', worklist: 'Worklist', performance: 'Model performance', about: 'About' };
 function route() {
   const first = !localStorage.getItem('hs-entered') && !location.hash;
   $('home').hidden = !(first || location.hash === '#home');
@@ -796,6 +796,107 @@ document.querySelectorAll('.tourAgain').forEach((b) => b.onclick = () => {
   if (location.hash !== '#analyse') location.hash = 'analyse';
   $('new').click(); setTimeout(() => startTour('intake'), 400);
 });
+
+// ---------- batch analysis: many samples in one go, one photo = one sample ----------
+let batch = [];
+async function analyseOne(f) {
+  const t0 = performance.now(), prep = toTensor(f.img);
+  const boxes = $('bThorough').checked ? await detectViews(f.img, prep) : await detect(f.img, prep);
+  if (mode !== 'malaria') await classifyShapes(f.img, boxes);
+  const field = { ...f, boxes, sum: summarise(boxes), ms: Math.round(performance.now() - t0) };
+  const s = combine([field]); if (mode !== 'malaria') s.shapes = shapeSummary([field]);
+  return { field, s, mode };
+}
+function batchCell(r) {
+  const { s } = r, mal = r.mode !== 'anaemia';
+  const chips = (mal ? `<span class="chip ${s.verdict}">${TEXT.en[s.verdict][0]}</span> ` : '') +
+    (s.shapes ? `<span class="chip ${s.shapes.verdict === 'norm' ? 'norm' : 'abn'}">${SHAPE_TEXT.en[s.shapes.verdict][0]}</span>` : '');
+  const num = mal ? `${s.parasitemia.toFixed(2)}% <span class="hint">(${s.infected}/${s.red})</span>` : `${s.shapes.abnPct.toFixed(0)}% abnormal`;
+  return `<td>${chips}</td><td class="mono">${num}</td><td class="mono">${r.field.ms} ms</td>`;
+}
+function renderBatch() {
+  const done = batch.filter((r) => r.s).length, pos = batch.filter((r) => r.s && (r.s.verdict !== 'neg' && r.mode !== 'anaemia' || r.s.shapes && r.s.shapes.verdict === 'abn')).length;
+  $('bSummary').innerHTML = batch.length ? `<b>${done} of ${batch.length}</b> analysed · <b class="${pos ? 'red' : ''}">${pos}</b> need review` : '';
+  $('bTools').hidden = !done || done < batch.length;
+  $('bTable').innerHTML = batch.length ? '<tr><th>#</th><th>Sample (file)</th><th>Result</th><th>Finding</th><th>Time</th></tr>' +
+    batch.map((r, i) => `<tr class="${r.s ? 'click' : ''}" data-i="${i}"><td class="mono">${i + 1}</td><td>${esc(r.name)}</td>` +
+      (r.s ? batchCell(r) : `<td colspan="3" class="hint">${r.err || (i === batch.running ? 'Analysing…' : 'Waiting')}</td>`) + '</tr>').join('') : '';
+  $('bTable').querySelectorAll('tr.click').forEach((tr) => tr.onclick = () => openBatch(batch[tr.dataset.i]));
+}
+async function runBatch(files) {
+  if (!session) { alert('The AI model is not installed yet.'); return; }
+  mode = $('bPanel').value;
+  if (mode !== 'malaria' && !shapeSession) { alert('The red-cell shape model is not installed yet.'); return; }
+  batch = [...files].filter((f) => f.type.startsWith('image/')).map((f) => ({ file: f, name: f.name.replace(/\.[^.]+$/, '') }));
+  for (let i = 0; i < batch.length; i++) {
+    batch.running = i; renderBatch(); await tick();
+    try { Object.assign(batch[i], await analyseOne({ img: await loadImage(URL.createObjectURL(batch[i].file)), name: batch[i].name })); }
+    catch { batch[i].err = 'Could not read this image'; }
+  }
+  batch.running = -1; renderBatch();
+}
+function openBatch(r) {           // show one batch sample as a full result on the analysis page
+  mode = r.mode; fields = [r.field]; cur = 0; slide = r.s; expert = null;
+  $('patient').value = r.name; $('panel').value = r.mode;
+  location.hash = 'analyse';
+  setTimeout(() => { $('intro').hidden = true; $('progress').hidden = true; $('result').hidden = false; render(); $('result').scrollIntoView(); }, 50);
+}
+$('bFile').onchange = (e) => { runBatch(e.target.files); e.target.value = ''; };
+const bDrop = $('bDrop');
+bDrop.ondragover = (e) => { e.preventDefault(); bDrop.classList.add('over'); };
+bDrop.ondragleave = () => bDrop.classList.remove('over');
+bDrop.ondrop = (e) => { e.preventDefault(); bDrop.classList.remove('over'); runBatch(e.dataTransfer.files); };
+$('bSave').onclick = async () => {
+  if (!(await ensureUnlocked())) return;
+  for (const r of batch.filter((x) => x.s)) {
+    newSampleId();
+    records.unshift({ id: $('sampleId').value, patient: r.name, date: new Date().toISOString(), fields: 1, red: r.s.red, infected: r.s.infected,
+      parasitemia: r.s.parasitemia, verdict: r.s.verdict, mode: r.mode, shape: r.s.shapes ? r.s.shapes.verdict : null, abnPct: r.s.shapes ? r.s.shapes.abnPct : 0 });
+  }
+  await persist(); newSampleId();
+  $('bSave').textContent = `Saved ${batch.filter((x) => x.s).length} ✓`; setTimeout(() => $('bSave').textContent = 'Save all to worklist', 2000);
+};
+$('bCsv').onclick = () => {
+  const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const rows = [['sample', 'test', 'malaria_result', 'red_cells', 'infected', 'parasitemia_pct', 'shape_result', 'abnormal_shapes_pct', 'ms']].concat(
+    batch.filter((r) => r.s).map((r) => [r.name, r.mode, r.mode === 'anaemia' ? '' : TEXT.en[r.s.verdict][0], r.s.red, r.s.infected, r.s.parasitemia.toFixed(2),
+      r.s.shapes ? SHAPE_TEXT.en[r.s.shapes.verdict][0] : '', r.s.shapes ? r.s.shapes.abnPct.toFixed(1) : '', r.field.ms]));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map(q).join(',')).join('\n')], { type: 'text/csv' }));
+  a.download = `hemascope-batch-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+};
+
+// ---------- live microscope camera ----------
+// A microscope camera that plugs in by USB (or HDMI through a USB capture card) appears to the browser as a webcam.
+let stream = null, shots = [];
+async function startScope(deviceId) {
+  stopScope();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 3840 }, height: { ideal: 2160 } } : { width: { ideal: 3840 }, height: { ideal: 2160 } } });
+  } catch (e) { $('scopeMsg').textContent = e.name === 'NotAllowedError' ? 'Camera permission was refused. Allow it in the browser\'s address bar and try again.' : 'No camera found. Plug in the microscope camera by USB and try again.'; return; }
+  $('live').srcObject = stream; $('scopeLive').hidden = false; $('scopeMsg').textContent = '';
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+  const now = stream.getVideoTracks()[0].getSettings();
+  $('camSel').innerHTML = cams.map((c, i) => `<option value="${c.deviceId}" ${c.deviceId === now.deviceId ? 'selected' : ''}>${esc(c.label || `Camera ${i + 1}`)}</option>`).join('');
+  $('camRes').textContent = `${now.width}×${now.height}`;
+}
+function stopScope() { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $('scopeLive').hidden = true; }
+function renderShots() {
+  $('shots').innerHTML = shots.map((s, i) => `<button class="shot" data-i="${i}" title="Remove this field"><img src="${s.img.src}" alt="Field ${i + 1}"><span>Field ${i + 1} ✕</span></button>`).join('');
+  $('shots').querySelectorAll('.shot').forEach((b) => b.onclick = () => { shots.splice(Number(b.dataset.i), 1); renderShots(); });
+  $('snapGo').disabled = !shots.length; $('snapGo').textContent = `Analyse ${shots.length} field${shots.length === 1 ? '' : 's'}`;
+}
+$('scopeBtn').onclick = () => { $('scope').hidden = false; startScope(); $('scope').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+$('camSel').onchange = () => startScope($('camSel').value);
+$('scopeStop').onclick = () => { stopScope(); $('scope').hidden = true; };
+$('snap').onclick = async () => {
+  const v = $('live'), c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  shots.push({ img: await loadImage(c.toDataURL('image/jpeg', 0.92)), name: `Live field ${shots.length + 1}` });
+  $('live').classList.add('flash'); setTimeout(() => $('live').classList.remove('flash'), 150);
+  renderShots();
+};
+$('snapGo').onclick = () => { const list = shots; shots = []; renderShots(); run(list, null); };
 
 // ---------- start ----------
 $('today').textContent = new Date().toDateString();
