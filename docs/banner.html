@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Noto+Nastaliq+Urdu&display=swap">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1600px; height: 1000px; overflow: hidden; background: #0b1220; color: #fff; font-family: Inter, sans-serif; }
+  .top { display: flex; align-items: center; gap: 14px; padding: 48px 72px 0; }
+  .top img { width: 52px; height: 52px; }
+  .top b { font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+  .top small { display: block; font: 500 14px 'JetBrains Mono', monospace; color: #5eead4; }
+  .main { display: grid; grid-template-columns: 640px 1fr; gap: 64px; padding: 44px 72px 0; align-items: start; }
+  h1 { font-size: 96px; line-height: .98; font-weight: 800; letter-spacing: -.04em; }
+  .lead { font-size: 26px; line-height: 1.45; color: #b6c2d2; margin-top: 28px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 44px; border-top: 2px solid #ffffff30; }
+  .stats div { padding: 18px 16px 0 0; }
+  .stats div + div { padding-left: 18px; border-left: 1px solid #ffffff20; }
+  .stats b { display: block; font: 600 34px 'JetBrains Mono', monospace; letter-spacing: -.03em; }
+  .stats span { font-size: 16px; color: #94a3b8; line-height: 1.4; display: block; margin-top: 4px; }
+  .ur { font-family: 'Noto Nastaliq Urdu', serif; font-size: 26px !important; line-height: 1.2 !important; }
+  .slide { position: relative; border-radius: 10px 10px 0 0; overflow: hidden; line-height: 0; }
+  .slide img { width: 100%; display: block; }
+  .slide i { position: absolute; border: 3px solid #ef4444; border-radius: 3px; }
+  .slide i.u { border-style: dashed; }
+  .res { background: #fff; color: #101828; border-radius: 0 0 10px 10px; display: flex; align-items: center; gap: 36px; padding: 20px 26px; }
+  .chip { font: 600 15px 'JetBrains Mono', monospace; color: #d92d20; background: #fef3f2; border: 1px solid #fecdca; border-radius: 6px; padding: 6px 10px; }
+  .res dt { font-size: 14px; color: #5b6b80; } .res dd { font: 600 24px 'JetBrains Mono', monospace; margin: 0; }
+  .feats { position: absolute; left: 72px; right: 72px; bottom: 52px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .feats span { font-size: 17px; color: #e2e8f0; border: 1px solid #ffffff2e; border-radius: 999px; padding: 9px 18px; }
+  .feats span.t { color: #0b1220; background: #5eead4; border-color: #5eead4; font-weight: 600; }
+</style></head>
+<body>
+  <div class="top"><img src="../icon.svg" alt=""><div><b>HemaScope</b><small>Hematology AI · works offline</small></div></div>
+  <div class="main">
+    <div>
+      <h1>Every cell, counted.</h1>
+      <p class="lead">Photograph a blood smear. In about a second, AI marks malaria-infected cells and abnormal red-cell shapes, and writes the report. On the lab's own device, no internet needed.</p>
+      <div class="stats">
+        <div><b>~1 s</b><span>per photo, on an ordinary laptop</span></div>
+        <div><b>0</b><span>images uploaded, ever</span></div>
+        <div><b class="ur">اردو</b><span>and English reports</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="slide">
+        <img src="../model/samples/slide5.jpg" alt="">
+        <i style="left:17.4%;top:66%;width:11.7%;height:8.8%"></i>
+        <i style="left:81.7%;top:.6%;width:8.9%;height:12.1%"></i>
+        <i class="u" style="left:78%;top:21.4%;width:9.8%;height:10.1%"></i>
+        <i class="u" style="left:45.6%;top:17.2%;width:11.2%;height:10.4%"></i>
+        <i class="u" style="left:58.1%;top:66.8%;width:7.2%;height:11.6%"></i>
+      </div>
+      <div class="res"><span class="chip">POSITIVE</span>
+        <dl><dt>Parasitemia</dt><dd>8.62%</dd></dl><dl><dt>Infected</dt><dd>5 of 58</dd></dl><dl><dt>Time</dt><dd>1.7 s</dd></dl></div>
+    </div>
+  </div>
+  <div class="feats"><span class="t">Malaria</span><span class="t">Anaemia &amp; thalassaemia</span><span>Batch analysis</span><span>Live microscope camera</span><span>PIN-encrypted worklist</span><span>PDF reports</span></div>
+</body></html>

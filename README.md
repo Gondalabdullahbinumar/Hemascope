@@ -1,5 +1,7 @@
 # HemaScope
 
+![HemaScope](docs/banner.png)
+
 **Offline AI that spots malaria and anaemia in a blood-smear photo, in about a second.**
 
 Live app: https://hemascope-tau.vercel.app/
