@@ -306,14 +306,29 @@
 
   <!-- ABOUT -->
   <section id="page-about" class="page" hidden>
-    <div class="panel about">
+<div class="panel about">
       <h2>About HemaScope</h2>
-      <p><b>The problem.</b> Malaria is diagnosed by a trained person counting parasites under a microscope: slow, tiring, and hard to staff in rural labs.</p>
-      <p><b>What HemaScope does.</b> An object-detection AI (YOLO) finds red cells, white cells and infected red cells (<i>P. vivax</i>, all four life stages) in a smear photo, then computes parasitemia: infected red cells ÷ all red cells. It is a second pair of eyes that highlights where to look.</p>
-      <p><b>Built for low-resource labs.</b> The AI runs inside the browser (onnxruntime-web). After the first visit it works with no internet, images are never uploaded, and reports come in English and Urdu.</p>
-      <p><b>Data.</b> BBBC041v1, expert-labelled thin smears from the Broad Bioimage Benchmark Collection (Ljosa et al., <i>Nature Methods</i> 2012).</p>
-      <p><b>Red-cell shapes (beta).</b> A second classifier (YOLO11n-cls) names 12 red-cell shapes, such as target cells, spherocytes and schistocytes, trained on Chula RBC-12 (Naruenatthanaset et al., 2021). Many target, pale (hypochromic) and small cells together suggest thalassaemia or iron-deficiency anaemia.</p>
-      <p><b>Limits.</b> Not validated on <i>P. falciparum</i>, sickle-cell or leukaemia slides, or on phone photos through a microscope. It is a screening aid for trained staff, not a diagnosis.</p>
+      <p><b>The problem.</b> Malaria and anaemia are confirmed by a trained person counting cells under a microscope, one slide at a time. It is slow and tiring, and many rural labs have no specialist and unreliable internet.</p>
+      <p><b>What it does.</b> HemaScope reads a photo of a stained blood smear and, in about a second, marks every malaria-infected red cell, works out parasitemia (the share of red cells infected), names the shape of every red cell, and writes a report in English or Urdu. It is a second pair of eyes that shows where to look.</p>
+    </div>
+    <div class="panel">
+      <h2>Features</h2>
+      <dl class="h-facts">
+        <div><dt>Two tests</dt><dd>Malaria (<i>P. vivax</i>, all life stages) and anaemia &amp; thalassaemia (12 red-cell shapes, beta), separately or together.</dd></div>
+        <div><dt>Shows its work</dt><dd>Every finding is boxed; uncertain cells are dashed. Click any box for a close-up and before/after view.</dd></div>
+        <div><dt>Whole-slide results</dt><dd>Several photos of one slide are combined into one verdict.</dd></div>
+        <div><dt>Thorough check</dt><dd>Optional: the AI looks at each photo 4 ways and combines the answers. Slower, catches a little more.</dd></div>
+        <div><dt>Batch analysis</dt><dd>Many samples at once, one photo each, with a results table and CSV export.</dd></div>
+        <div><dt>Live microscope camera</dt><dd>Use a USB microscope camera (or HDMI through a capture card) directly: focus, capture fields, analyse.</dd></div>
+        <div><dt>Worklist</dt><dd>Saved results are PIN-locked and encrypted (AES-256) on the device, with an encrypted backup file and a trend per patient.</dd></div>
+        <div><dt>Offline and private</dt><dd>The AI runs inside the browser. After the first visit it works with no internet, and photos never leave the device.</dd></div>
+      </dl>
+    </div>
+    <div class="panel about">
+      <h2>How it was built</h2>
+      <p><b>AI.</b> A YOLO11 object detector finds red cells, white cells and infected cells. A second, small YOLO11 classifier names each red cell's shape. Both were trained on Google Colab during the event and run in the browser with onnxruntime-web; there is no server.</p>
+      <p><b>Data.</b> Malaria: BBBC041v1, expert-labelled thin smears from the Broad Bioimage Benchmark Collection (Ljosa et al., <i>Nature Methods</i> 2012). Red-cell shapes: Chula RBC-12 (Naruenatthanaset et al., 2021). All accuracy figures come from test images the AI never saw while learning; see Model performance.</p>
+      <p><b>Limits.</b> Not validated on <i>P. falciparum</i>, sickle-cell or leukaemia slides. The shape test is beta and is only reliable on smears like its training images; small cells (microcytes) are its weak spot. Only a few malaria-free test slides exist, so the false-alarm rate is not yet known. HemaScope is a screening aid for trained staff, not a diagnosis.</p>
     </div>
   </section>
 </div>
